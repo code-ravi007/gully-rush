@@ -253,19 +253,25 @@ addEventListener('keydown', e => {
   else if (k.startsWith('Arrow') || k === 'Shift') e.preventDefault();
 });
 addEventListener('keyup', e => { const k = e.key; keys[k.length === 1 ? k.toLowerCase() : k] = false; if (k === 'Shift') keys.Shift = false; });
-let drag = null;
+const drags = new Map(); // one entry per finger/mouse that is rotating the camera
+function lookStart(e) { drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (_) {} }
 addEventListener('pointerdown', e => {
   audioInit(); if (e.target.closest('.btn,.card,.sw,#prompt')) return; if (G.modalOpen) return;
-  const left = e.clientX < innerWidth * .45 && e.pointerType === 'touch';
+  // left 45% of the screen = move stick (touch only); a second finger anywhere else, or any finger on the right, rotates the camera
+  const left = e.clientX < innerWidth * .45 && e.pointerType === 'touch' && !STICK.active;
   if (left) { STICK.active = true; STICK.id = e.pointerId; STICK.ox = e.clientX; STICK.oy = e.clientY; $('stick').style.cssText = `left:${e.clientX - 55}px;top:${e.clientY - 55}px`; $('stick').classList.remove('hidden'); }
-  else { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; if (G.act && G.act.input) G.act.input('tap', actAPI); }
+  else { lookStart(e); if (G.act && G.act.input) G.act.input('tap', actAPI); }
 });
 addEventListener('pointermove', e => {
-  if (STICK.active && e.pointerId === STICK.id) { let dx = e.clientX - STICK.ox, dy = e.clientY - STICK.oy; const m = Math.hypot(dx, dy), r = 55; if (m > r) { dx *= r / m; dy *= r / m; } STICK.x = dx / r; STICK.y = dy / r; $('knob').style.transform = `translate(${dx}px,${dy}px)`; }
-  else if (drag && e.pointerId === drag.id) { CAM.yaw -= (e.clientX - drag.x) * .0055; CAM.pitch = clamp(CAM.pitch + (e.clientY - drag.y) * .004, .02, 1.1); drag.x = e.clientX; drag.y = e.clientY; }
+  if (STICK.active && e.pointerId === STICK.id) { let dx = e.clientX - STICK.ox, dy = e.clientY - STICK.oy; const m = Math.hypot(dx, dy), r = 55; if (m > r) { dx *= r / m; dy *= r / m; } STICK.x = dx / r; STICK.y = dy / r; $('knob').style.transform = `translate(${dx}px,${dy}px)`; return; }
+  const d = drags.get(e.pointerId); if (!d) return; if (e.pointerType === 'mouse' && !e.buttons) { drags.delete(e.pointerId); return; }
+  const k = e.pointerType === 'touch' ? 1.25 : 1; // touch needs a bit more turn per pixel
+  CAM.yaw -= (e.clientX - d.x) * .0055 * k; CAM.pitch = clamp(CAM.pitch + (e.clientY - d.y) * .004 * k, .02, 1.1); d.x = e.clientX; d.y = e.clientY;
 });
-const endPtr = e => { if (STICK.active && e.pointerId === STICK.id) { STICK.active = false; STICK.x = STICK.y = 0; $('stick').classList.add('hidden'); $('knob').style.transform = ''; } if (drag && e.pointerId === drag.id) drag = null; };
-addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
+const endPtr = e => { if (STICK.active && e.pointerId === STICK.id) { STICK.active = false; STICK.x = STICK.y = 0; $('stick').classList.add('hidden'); $('knob').style.transform = ''; } drags.delete(e.pointerId); };
+addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr); addEventListener('blur', () => { drags.clear(); if (STICK.active) endPtr({ pointerId: STICK.id }); });
+// stop the browser from stealing touch drags (pull-to-refresh, back swipe, page zoom) while playing
+addEventListener('touchmove', e => { if (!G.modalOpen) e.preventDefault(); }, { passive: false });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !G.paused && !G.modalOpen) pauseMenu(); });
 function qeLoop(dt) { if (keys.q) CAM.yaw += 1.8 * dt; if (keys.e && !G.prompt) CAM.yaw -= 1.8 * dt; }
 $('pause').onclick = () => { if (!G.paused) pauseMenu(); };
