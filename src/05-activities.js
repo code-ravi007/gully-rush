@@ -157,8 +157,9 @@
 
 // ===== boot =====
 function swapChai() { // replace the procedural stalls with the Blender-made chai stall (same footprint and facing)
-  if (!RB.chai || !RB.chai.geo || !window.STALLS) return; const tp = [0x2f6fb0, 0xd9702a, 0x2e8a5a, 0xb8372c];
-  for (const s of STALLS) { const m = new THREE.Mesh(RB.chai.geo, RB.chai.mats[Math.max(0, tp.indexOf(s.tarp))]); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0, s.z); m.rotation.y = s.rot; world.remove(s.g); world.add(m); }
+  if (!RB.chai || !RB.chai.body || !window.STALLS) return; const tp = [0x2f6fb0, 0xd9702a, 0x2e8a5a, 0xb8372c];
+  for (const s of STALLS) { world.remove(s.g);
+    for (const [geo, mat] of [[RB.chai.body.geo, RB.chai.body.mat], [RB.chai.tarp.geo, RB.chai.tarp.mats[Math.max(0, tp.indexOf(s.tarp))]]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0, s.z); m.rotation.y = s.rot; world.add(m); } }
 }
 function swapPeople() {
   try { swapChai(); } catch (e) { console.warn('swapChai', e); } // replace the procedural placeholders with the Rocketbox people once they are loaded

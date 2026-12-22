@@ -16,16 +16,16 @@ parts=[]
 def fin(o,m,bev=0.0):
     o.data.materials.append(M[m])
     if bev:
-        b=o.modifiers.new("b","BEVEL"); b.width=bev; b.segments=2; b.limit_method='ANGLE'
+        b=o.modifiers.new("b","BEVEL"); b.width=bev; b.segments=1; b.limit_method='ANGLE'
     parts.append(o); return o
-def cube(loc,sc_,m,rot=(0,0,0),bev=.015):
+def cube(loc,sc_,m,rot=(0,0,0),bev=0):
     bpy.ops.mesh.primitive_cube_add(location=loc); o=bpy.context.object; o.scale=sc_; o.rotation_euler=[math.radians(r) for r in rot]; return fin(o,m,bev)
-def cyl(loc,r,h,m,rot=(0,0,0),v=18,bev=0.01,r2=None):
+def cyl(loc,r,h,m,rot=(0,0,0),v=12,bev=0,r2=None):
     if r2 is None: bpy.ops.mesh.primitive_cylinder_add(location=loc,radius=r,depth=h,vertices=v)
     else: bpy.ops.mesh.primitive_cone_add(location=loc,radius1=r,radius2=r2,depth=h,vertices=v)
     o=bpy.context.object; o.rotation_euler=[math.radians(a) for a in rot]; return fin(o,m,bev)
 def tor(loc,R,r,m,rot=(0,0,0)):
-    bpy.ops.mesh.primitive_torus_add(location=loc,major_radius=R,minor_radius=r,major_segments=16,minor_segments=6)
+    bpy.ops.mesh.primitive_torus_add(location=loc,major_radius=R,minor_radius=r,major_segments=10,minor_segments=4)
     o=bpy.context.object; o.rotation_euler=[math.radians(a) for a in rot]; return fin(o,m)
 # base platform & counter (front is -Y)
 cube((0,.1,.08),(1.25,.55,.08),"wood")
@@ -39,21 +39,21 @@ for x in (-1.3,1.3):
 for y in (-.9,1.0): cube((0,y,2.28),(1.3,.03,.04),"wood",bev=0)
 for x in (-1.3,1.3): cube((x,.05,2.28),(.03,.95,.04),"wood",bev=0)
 # sagging tarp (subdivided plane)
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=14,y_subdivisions=10,size=1,location=(0,.05,2.36))
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=8,y_subdivisions=5,size=1,location=(0,.05,2.5))
 t=bpy.context.object; t.scale=(3.1,2.5,1); bpy.ops.object.transform_apply(scale=True)
 for v in t.data.vertices:
     v.co.z += math.sin(v.co.x*2.6)*.05 - (v.co.y/2.5)*.22 - .12*(1-(v.co.x/1.55)**2)*(1-(v.co.y/1.25)**2)
-fin(t,"tarp"); sol=t.modifiers.new("s","SOLIDIFY"); sol.thickness=.015
+fin(t,"tarp")
 # stove, kettle, glasses
-cyl((-.7,.0,.97),.2,.1,"steel",v=20); cyl((-.7,.0,.96),.14,.12,"soot",v=20,bev=0)
-cyl((-.7,.0,1.17),.19,.3,"steel",v=22,r2=.14)           # kettle body
-cyl((-.7,.0,1.34),.11,.04,"steel",v=18); cyl((-.7,.0,1.38),.03,.04,"brass",v=10,bev=0)
+cyl((-.7,.0,.97),.2,.1,"steel",v=14); cyl((-.7,.0,.96),.14,.12,"soot",v=14,bev=0)
+cyl((-.7,.0,1.17),.19,.3,"steel",v=14,r2=.14)           # kettle body
+cyl((-.7,.0,1.34),.11,.04,"steel",v=12); cyl((-.7,.0,1.38),.03,.04,"brass",v=10,bev=0)
 cyl((-.5,.0,1.18),.015,.2,"steel",v=8,rot=(0,65,0),r2=.03,bev=0)       # spout
 tor((-.9,.0,1.2),.1,.015,"steel",rot=(0,90,0))         # handle
-cyl((-.2,.05,1.0),.15,.1,"steel",v=18,r2=.12)           # second pot
+cyl((-.2,.05,1.0),.15,.1,"steel",v=12,r2=.12)           # second pot
 for i in range(6):
     cyl((.15+i*.13,.28,.98),.032,.09,"glass",v=12,r2=.04,bev=0)
-cyl((.3,.15,1.0),.2,.12,"steel",v=18)                    # tray
+cyl((.3,.15,1.0),.2,.12,"steel",v=12)                    # tray
 for i,m in enumerate(("glass","glass")): cyl((.6+i*.35,-.1,1.07),.12,.26,m,v=14,bev=.008)   # biscuit jars
 for i in range(2): cyl((.6+i*.35,-.1,1.22),.125,.03,"red" if i else "brass",v=14,bev=0)
 cube((1.0,.3,1.02),(.14,.1,.1),"cloth")                  # rusk box
@@ -88,30 +88,33 @@ bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(island_margin=.004,angle_limit=math.radians(66)); bpy.ops.object.mode_set(mode='OBJECT')
 print("tris",sum(len(p.vertices)-2 for p in obj.data.polygons),"mats",len(obj.data.materials))
-R=1024
-sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=16; sc.cycles.use_denoising=False
-sc.render.bake.margin=6
-def bake(kind,img,**kw):
-    for m in obj.data.materials:
-        nt=m.node_tree; n=nt.nodes.get("T") or nt.nodes.new("ShaderNodeTexImage"); n.name="T"; n.image=img; nt.nodes.active=n
-    bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    bpy.ops.object.bake(type=kind,**kw)
-    a=np.empty(R*R*4,dtype=np.float32); img.pixels.foreach_get(a); return a.reshape(R,R,4)
+R=512
+sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=64; sc.cycles.use_denoising=False
+sc.render.bake.margin=8
 w=bpy.data.worlds.new("w"); w.use_nodes=True; sc.world=w
 w.node_tree.nodes["Background"].inputs[0].default_value=(1,1,1,1); w.node_tree.nodes["Background"].inputs[1].default_value=1
-imgA=bpy.data.images.new("ao",R,R); ao=bake('AO',imgA)
-tarp=M["tarp"].node_tree.nodes["Principled BSDF"].inputs["Base Color"]
-rng=np.random.default_rng(3)
-for i,c in enumerate(TARPS):
-    tarp.default_value=c
-    imgD=bpy.data.images.new("d%d"%i,R,R,alpha=False); d=bake('DIFFUSE',imgD,pass_filter={'COLOR'})
-    col=d[...,:3]*(.35+.65*ao[...,:3]); col*= (1+(rng.random((R,R,1))-.5)*.08)   # AO + subtle grain
-    col=np.clip(col,0,1)
-    from PIL import Image
-    Image.fromarray((col*255).astype(np.uint8)).transpose(Image.FLIP_TOP_BOTTOM).save(f"{out}/chai_tarp{i}.jpg",quality=84)
+img=bpy.data.images.new("ao",R,R)
+for m in obj.data.materials:
+    nt=m.node_tree; n=nt.nodes.new("ShaderNodeTexImage"); n.image=img; nt.nodes.active=n
+bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active=obj
+bpy.ops.object.bake(type='AO')
+a=np.empty(R*R*4,dtype=np.float32); img.pixels.foreach_get(a); ao=a.reshape(R,R,4)[...,0]
+ao=np.clip(.45+.55*ao,0,1)**(1/2.2)   # sRGB-encoded greyscale; game multiplies it with vertex colour
+from PIL import Image
+Image.fromarray((ao*255).astype(np.uint8)).transpose(Image.FLIP_TOP_BOTTOM).save(out+"/chai_ao.jpg",quality=88)
+# vertex colours = material colours (exact albedo, no baked grain); slot order kept: tarp is its own material
+ca=obj.data.color_attributes.new("Col","BYTE_COLOR","CORNER")
+for p_ in obj.data.polygons:
+    c=obj.data.materials[p_.material_index].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value
+    for l in p_.loop_indices: ca.data[l].color=(c[0],c[1],c[2],1)
 # export geometry only (no textures), single material
 for m in list(obj.data.materials): pass
-obj.data.materials.clear(); obj.data.materials.append(mat("chai",(1,1,1,1),.8))
+keep=[m for m in obj.data.materials]
+body=mat("body",(1,1,1,1),.8); tarpm=mat("tarp_out",(1,1,1,1),.9)
+flags=[1 if keep[q.material_index].name=="tarp" else 0 for q in obj.data.polygons]
+obj.data.materials.clear(); obj.data.materials.append(body); obj.data.materials.append(tarpm)
+for q,f in zip(obj.data.polygons,flags): q.material_index=f
+print('TARPFACES',sum(flags))
 bpy.data.objects.remove(fl)
 bpy.ops.export_scene.gltf(filepath=out+"/chai_stall.glb",export_format='GLB',export_image_format='NONE',export_materials='EXPORT')
 # preview
