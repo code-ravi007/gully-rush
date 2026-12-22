@@ -20,22 +20,30 @@ const S = {
   sound: store.get('sound', true), best: store.get('best', 0), coins: store.get('coins', 0), warned: store.get('warned', false)
 };
 
+// quality tier: auto-detected from the device, or chosen in Settings (?q=low|med|high overrides)
+function detectTier() {
+  const o = Q.get('q'); if (o) return o; const sv = store.get('quality', 'auto'); if (sv !== 'auto') return sv;
+  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  if (mobile || cores <= 4 || mem <= 4) return 'low'; if (cores <= 6) return 'med'; return 'high';
+}
+const TIER = detectTier(), LOW = TIER === 'low', MED = TIER === 'med';
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
+renderer.setPixelRatio(LOW ? Math.min(window.devicePixelRatio || 1, 1) * .8 : MED ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = MED ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const FOG = 0xd8bfa6;
-scene.fog = new THREE.FogExp2(FOG, .0105);   // dust and haze
+scene.fog = new THREE.FogExp2(FOG, LOW ? .016 : .0105);   // dust and haze
 scene.background = new THREE.Color(0xc9b9a8);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 420);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, LOW ? 190 : 420);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 // image-based light + sky from a real photographed HDRI (Poly Haven, CC0), loaded async
 const ASSET = 'assets/';
 function loadHDRI() {
   return new Promise(res => {
+    if (LOW) { scene.background = new THREE.Color(0xcdbca8); return res(null); }
     new RGBELoader().load(ASSET + 'tex/evening_road_01_1k.hdr', t => {
       t.mapping = THREE.EquirectangularReflectionMapping;
       const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = .85;
@@ -44,17 +52,22 @@ function loadHDRI() {
   });
 }
 // lights: warm low sun with soft shadows + sky fill
-const hemi = new THREE.HemisphereLight(0xd8e4f0, 0xc09a80, .55); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffd9a8, 3.1); sun.position.set(-30, 38, 26); scene.add(sun); scene.add(sun.target);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3;
+const hemi = new THREE.HemisphereLight(0xd8e4f0, 0xc09a80, LOW ? 1.5 : .55); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffd9a8, LOW ? 2.2 : 3.1); sun.position.set(-30, 38, 26); scene.add(sun); scene.add(sun.target);
+sun.castShadow = !LOW; sun.shadow.mapSize.set(MED ? 1024 : 2048, MED ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3;
 const sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 140; sc.updateProjectionMatrix();
+function stdMat(p) {
+  if (!LOW) return new THREE.MeshStandardMaterial(p);
+  const q = {}; for (const k of ['color', 'map', 'transparent', 'opacity', 'side', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'depthWrite', 'emissive', 'vertexColors']) if (k in p) q[k] = p[k];
+  return new THREE.MeshLambertMaterial(q);
+}
 const texLoader = new THREE.TextureLoader(); const texCache = {};
 // photo material from Poly Haven set <name>: diffuse + normal + roughness. rep = metres per tile.
 function photoMat(name, rep, o) {
   o = o || {}; const key = name + rep + JSON.stringify(o); if (texCache[key]) return texCache[key];
   const ld = (suf, srgb) => { const t = texLoader.load(ASSET + 'tex/' + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const m = new THREE.MeshStandardMaterial({ map: ld('diff', 1), normalMap: ld('nor_gl'), roughnessMap: ld('rough'), roughness: 1, color: o.tint === undefined ? 0xffffff : o.tint });
-  m.normalScale.set(o.ns === undefined ? 1.1 : o.ns, o.ns === undefined ? 1.1 : o.ns); m.userData.rep = rep; return (texCache[key] = m);
+  const m = stdMat(LOW ? { map: ld('diff', 1), color: o.tint === undefined ? 0xffffff : o.tint } : { map: ld('diff', 1), normalMap: ld('nor_gl'), roughnessMap: ld('rough'), roughness: 1, color: o.tint === undefined ? 0xffffff : o.tint });
+  if (m.normalScale) m.normalScale.set(o.ns === undefined ? 1.1 : o.ns, o.ns === undefined ? 1.1 : o.ns); m.userData.rep = rep; return (texCache[key] = m);
 }
 // give a mesh UVs in metres so a photo tile repeats every `rep` metres (box faces handled individually)
 function metreUV(geo, rep, ox, oy) {
@@ -73,13 +86,14 @@ const matCache = {};
 function T(color, o) {
   o = o || {}; const key = color + '|' + (o.r === undefined ? '' : o.r) + '|' + (o.m || 0) + '|' + (o.em || 0);
   if (matCache[key]) return matCache[key];
-  const m = new THREE.MeshStandardMaterial({ color, roughness: o.r === undefined ? .78 : o.r, metalness: o.m || 0 });
+  const m = stdMat({ color, roughness: o.r === undefined ? .78 : o.r, metalness: o.m || 0 });
   if (o.em) { m.emissive = new THREE.Color(o.em); m.emissiveIntensity = 1.4; }
   return (matCache[key] = m);
 }
 function outline(mesh) { return mesh; }
 function outlineBox(mesh) { return mesh; }
-const G_SPH = new THREE.SphereGeometry(1, 20, 14);
+const G_SPH = new THREE.SphereGeometry(1, LOW ? 10 : 20, LOW ? 7 : 14);
+const CAPSEG = LOW ? [3, 8] : [6, 12];
 const G_BOX = new THREE.BoxGeometry(1, 1, 1);
 const G_CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 const G_CONE = new THREE.ConeGeometry(1, 1, 12);

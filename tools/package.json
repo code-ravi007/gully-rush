@@ -10,6 +10,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "cannon-es": "^0.20.0",
     "esbuild": "^0.28.2",
     "puppeteer-core": "^26.3.0",
     "three": "^0.160.0"

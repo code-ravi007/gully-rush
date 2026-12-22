@@ -26,53 +26,85 @@ const HUMAN_PRESETS = {
   santu: { skin: 0x7e4f35, top: 0x8a8f6a, trou: 0x39332e, shoe: 0x2f2a26, hair: 0x120d0b },
   bhai: { skin: 0xb98159, top: 0xc9a14a, trou: 0x3b4a6a, shoe: 0x6a6a6a, hair: 0x1a1210, bag: 0xe0e0e0 },
 };
+let skinNormal = null;
+function makeSkinNormal() { // fine pore noise as a normal map (cheap, procedural)
+  const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), h = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) h[i] = Math.random(); const at = (x, y) => h[((y + n) % n) * n + ((x + n) % n)];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = (at(x + 1, y) - at(x - 1, y)) * .6, dy = (at(x, y + 1) - at(x, y - 1)) * .6, i = (y * n + x) * 4; im.data[i] = 128 + dx * 60; im.data[i + 1] = 128 + dy * 60; im.data[i + 2] = 255; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
+}
 class Human {
   constructor(o) {
     o = Object.assign({ skin: 0xa86f4c, top: 0x2e8a82, trou: 0xb09a70, shoe: 0x8a8f96, hair: 0x17110f }, o);
     const mk = (c, r) => T(c, { r: r === undefined ? .9 : r });
     const fab = (c, name) => { const k = 'fab' + c + name; if (matCache[k]) return matCache[k]; const ld = suf => { const t = texLoader.load(ASSET + 'tex/' + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 4; return t; };
-      return (matCache[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 1, normalMap: ld('nor_gl'), roughnessMap: ld('rough'), normalScale: new THREE.Vector2(.9, .9) })); };
-    const skin = mk(o.skin, .62), top = fab(o.top, 'cotton_jersey'), trou = fab(o.trou, 'rough_linen'), shoe = mk(o.shoe, .75), sole = mk(0xe8e4dc, .7), hair = mk(o.hair, .5);
+      return (matCache[k] = LOW ? stdMat({ color: c }) : stdMat({ color: c, roughness: 1, normalMap: ld('nor_gl'), roughnessMap: ld('rough'), normalScale: new THREE.Vector2(.9, .9) })); };
+    const skin = mk(o.skin, .55), top = fab(o.top, 'cotton_jersey'), trou = fab(o.trou, 'rough_linen'), shoe = mk(o.shoe, .75), sole = mk(0xe8e4dc, .7), hair = mk(o.hair, .45), lip = mk(0x7a3b30, .5), white = mk(0xf4f1ea, .3), dark = mk(0x1a0f0a, .2);
+    if (!LOW && !skinNormal) skinNormal = makeSkinNormal(); if (!LOW) skin.normalMap = skinNormal;
     const root = this.root = new THREE.Group(); const J = this.J = {};
+    const lathe = (pts, sx, sz, mat, parent, x, y, z) => { const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), LOW ? 10 : 20); g.scale(sx || 1, 1, sz || 1); const m = new THREE.Mesh(g, mat); m.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(m); return m; };
+    const limb = (r0, rm, r1, len, mat, parent, x, y, z, sx, sz) => lathe([[0.001, 0], [r0 * .75, -.012], [r0, -.04], [rm, -len * .4], [r1 * 1.05, -len * .85], [r1, -len + .03], [r1 * .6, -len + .006], [0.001, -len]], sx || 1, sz || 1, mat, parent, x, y, z);
     const pelvis = J.pelvis = grp(0, .95, 0, root);
-    sph(trou, .165, .11, .115, 0, 0, 0, pelvis);
-    if (o.longTop) sph(top, .17, .2, .125, 0, -.12, 0, pelvis);
+    lathe([[0.001, -.14], [.1, -.13], [.165, -.06], [.175, .02], [.155, .1], [.001, .11]], 1, .72, trou, pelvis);
+    if (o.longTop) lathe([[.001, -.34], [.17, -.34], [.185, -.2], [.17, -.05], [.12, .02], [.001, .02]], 1, .76, top, pelvis);
     const spine = J.spine = grp(0, .06, 0, pelvis);
-    sph(top, .155, .17, .105, 0, .12, 0, spine);
+    lathe([[0.001, -.2], [.17, -.2], [.178, -.12], [.15, -.02], [.138, .08], [.135, .17], [.16, .26], [.001, .27]], 1, .72, top, spine);   // hoodie from hem to ribs
     const chest = J.chest = grp(0, .26, 0, spine);
-    sph(top, .2, .2, .125, 0, .06, 0, chest); sph(top, .22, .09, .12, 0, .18, 0, chest);
-    const neck = J.neck = grp(0, .27, 0, chest); M(new THREE.CylinderGeometry(.05, .058, .1, 12), skin, 0, .03, 0, neck);
+    lathe([[0.001, -.02], [.16, 0], [.195, .1], [.21, .2], [.185, .245], [.1, .28], [.001, .29]], 1.0, .68, top, chest);   // ribcage into shoulders
+    sph(top, .05, .045, .07, -.1, .26, .02, chest); sph(top, .05, .045, .07, .1, .26, .02, chest);                       // trapezius slope
+    sph(top, .14, .08, .1, 0, .27, .09, chest);                                                                           // bunched hood
+    const neck = J.neck = grp(0, .29, 0, chest); lathe([[.046, 0], [.052, .05], [.056, .1]], 1, 1, skin, neck, 0, -.02, 0);
     const head = J.head = grp(0, .1, 0, neck);
-    sph(skin, .092, .115, .1, 0, .09, -.005, head); sph(skin, .075, .07, .085, 0, .035, -.03, head); sph(skin, .014, .028, .018, 0, .075, -.105, head);
-    for (const s of [-1, 1]) {
-      sph(skin, .014, .03, .02, s * .095, .085, 0, head); sph(mk(0xffffff, .3), .017, .01, .01, s * .04, .105, -.088, head);
-      sph(mk(0x1a0f0a, .2), .009, .009, .01, s * .04, .105, -.097, head); sph(hair, .03, .006, .01, s * .042, .125, -.092, head);
+    sph(skin, .092, .118, .1, 0, .09, -.004, head);                                     // cranium
+    sph(skin, .074, .075, .086, 0, .03, -.025, head);                                    // jaw and cheeks
+    sph(skin, .034, .028, .03, 0, -.012, -.075, head);                                   // chin
+    sph(skin, .013, .036, .02, 0, .08, -.098, head); sph(skin, .022, .016, .02, 0, .052, -.106, head);   // nose bridge and tip
+    sph(skin, .075, .018, .03, 0, .128, -.082, head);                                    // brow ridge
+    for (const sd of [-1, 1]) {
+      sph(skin, .014, .032, .02, sd * .094, .085, 0, head);                              // ear
+      sph(white, .017, .011, .012, sd * .04, .104, -.085, head); sph(mk(0x3a2418, .25), .0095, .0095, .01, sd * .04, .104, -.093, head); sph(dark, .005, .005, .006, sd * .04, .104, -.097, head);
+      sph(skin, .022, .007, .016, sd * .04, .113, -.088, head);                          // upper eyelid
+      sph(hair, .029, .006, .01, sd * .042, .131, -.088, head);                          // brow
+      sph(skin, .03, .028, .022, sd * .05, .028, -.087, head);                           // cheek
     }
-    if (o.stache) sph(hair, .04, .01, .015, 0, .052, -.1, head);
-    sph(hair, .098, .105, .105, 0, .12, .012, head); sph(hair, .1, .06, .09, 0, .17, 0, head);
-    if (o.long) { sph(hair, .1, .22, .07, 0, .0, .07, head); }
+    sph(lip, .024, .006, .012, 0, .013, -.088, head); sph(lip, .02, .005, .011, 0, .002, -.087, head);
+    if (o.stache) sph(hair, .036, .009, .014, 0, .026, -.097, head);
+    sph(hair, .098, .104, .106, 0, .125, .013, head); sph(hair, .1, .05, .09, 0, .175, 0, head);   // hair cap
+    sph(hair, .085, .03, .03, .01, .165, -.075, head);                                  // fringe
+    if (o.long) { sph(hair, .1, .24, .07, 0, -.005, .075, head); }
     const sh = this.sh = [], el = this.el = [];
-    for (const s of [-1, 1]) {
-      const S = grp(s * .225, .15, 0, chest); sh.push(S); sph(top, .06, .06, .06, 0, 0, 0, S);
-      M(new THREE.CapsuleGeometry(.05, .2, 6, 12), top, 0, -.16, 0, S);
-      const E = grp(0, -.31, 0, S); el.push(E); sph(top, .05, .05, .05, 0, 0, 0, E);
-      M(new THREE.CapsuleGeometry(.044, .2, 6, 12), o.sleeve === 'short' ? skin : top, 0, -.14, 0, E);
-      sph(skin, .042, .06, .028, 0, -.31, 0, E);
+    for (const sd of [-1, 1]) {
+      const S = grp(sd * .225, .15, 0, chest); sh.push(S); sph(top, .06, .062, .06, 0, 0, 0, S);
+      limb(.056, .05, .043, .31, top, S, 0, 0, 0);
+      const E = grp(0, -.31, 0, S); el.push(E); sph(top, .045, .045, .045, 0, 0, 0, E);
+      limb(.046, .04, .031, .27, o.sleeve === 'short' ? skin : top, E, 0, 0, 0);
+      lathe([[.034, -.27], [.036, -.29], [.034, -.3]], 1, 1, o.sleeve === 'short' ? skin : top, E);                  // cuff
+      const hand = grp(0, -.3, 0, E); sph(skin, .038, .052, .016, 0, -.045, 0, hand);                                 // palm
+      for (let f = 0; f < 4; f++) { const fg = M(new THREE.CapsuleGeometry(.0075, .05 - Math.abs(f - 1.5) * .006, 2, 5), skin, (f - 1.5) * .0125, -.1, -.006, hand); fg.rotation.x = .25; }
+      const th = M(new THREE.CapsuleGeometry(.009, .04, 2, 5), skin, sd * -.033, -.065, -.012, hand); th.rotation.z = sd * .5; th.rotation.x = .2;
     }
     const hip = this.hip = [], kn = this.kn = [], an = this.an = [];
-    for (const s of [-1, 1]) {
-      const H = grp(s * .09, -.02, 0, pelvis); hip.push(H); M(new THREE.CapsuleGeometry(.082, .3, 6, 12), trou, 0, -.23, 0, H);
-      const K = grp(0, -.45, 0, H); kn.push(K); sph(trou, .07, .07, .07, 0, 0, 0, K); M(new THREE.CapsuleGeometry(.064, .3, 6, 12), trou, 0, -.22, 0, K);
+    for (const sd of [-1, 1]) {
+      const H = grp(sd * .09, -.02, 0, pelvis); hip.push(H); limb(.098, .088, .068, .46, trou, H, 0, 0, 0);
+      const K = grp(0, -.45, 0, H); kn.push(K); sph(trou, .067, .067, .067, 0, 0, 0, K); limb(.07, .066, .043, .43, trou, K, 0, -.01, 0);
+      lathe([[.05, -.4], [.06, -.43], [.055, -.45]], 1, 1, trou, K);                                                   // trouser hem
       const A = grp(0, -.44, 0, K); an.push(A);
-      sph(shoe, .052, .05, .125, 0, -.035, -.045, A); sph(sole, .056, .022, .132, 0, -.075, -.045, A); sph(shoe, .048, .06, .06, 0, -.01, .02, A);
+      sph(shoe, .054, .05, .13, 0, -.035, -.045, A); sph(sole, .058, .02, .137, 0, -.075, -.045, A); sph(shoe, .05, .06, .06, 0, -.012, .022, A); sph(mk(0xdad7d0, .6), .056, .034, .06, 0, -.045, -.1, A);
     }
     if (o.bag) {
-      const pack = J.pack = grp(0, .08, .15, chest); const bp = M(new THREE.CapsuleGeometry(.1, .2, 6, 12), mk(o.bag, .85), 0, 0, 0, pack); bp.scale.set(1.1, 1, .6);
-      for (const s of [-1, 1]) { const st = M(G_BOX, mk(0x3a2a1e, .9), 0, 0, 0, chest); st.scale.set(.03, .26, .02); st.position.set(s * .1, .12, .115); st.rotation.x = -.15; }
+      const pack = J.pack = grp(0, .08, .15, chest); const bp = M(new THREE.CapsuleGeometry(.1, .2, ...CAPSEG), mk(o.bag, .85), 0, 0, 0, pack); bp.scale.set(1.1, 1, .6);
+      sph(mk(o.bag, .8), .11, .05, .06, 0, .13, .03, pack);
+      for (const sd of [-1, 1]) { const st = M(G_BOX, mk(0x3a2a1e, .9), 0, 0, 0, chest); st.scale.set(.032, .3, .02); st.position.set(sd * .1, .14, .125); st.rotation.x = -.15; }
     } else J.pack = grp(0, 0, 0, chest);
     const sh2 = this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.5, 24), new THREE.MeshBasicMaterial({ color: 0x1a0d10, transparent: true, opacity: .3, depthWrite: false }));
     sh2.rotation.x = -Math.PI / 2; sh2.position.y = .015; sh2.renderOrder = 1; root.add(sh2);
-    root.traverse(m => { if (m.isMesh && m !== sh2) { m.castShadow = true; } });
+    const mergeLocal = grpN => {
+      const by = new Map(); for (const ch of grpN.children.slice()) if (ch.isMesh && ch !== sh2 && !ch.children.length) { const k = ch.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(ch); }
+      for (const [, list] of by) { if (list.length < 2) continue; const geos = list.map(m => { m.updateMatrix(); let g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); g.applyMatrix4(m.matrix); return g; });
+        const mg = mergeGeometries(geos, false); if (!mg) continue; const nm = new THREE.Mesh(mg, list[0].material); grpN.add(nm); list.forEach(m => { grpN.remove(m); }); }
+    };
+    root.traverse(g => { if (g.isGroup || g === root) mergeLocal(g); });
+    root.traverse(m => { if (m.isMesh && m !== sh2) { m.castShadow = !LOW; } });
     this.W = {}; for (const k in POSES) this.W[k] = k === 'idle' ? 1 : 0;
     this.cur = {}; this.vel = {}; for (const k of KEYS) { this.cur[k] = POSES.idle[k]; this.vel[k] = 0; }
     this.A = { phase: Math.random() * 6, t: Math.random() * 9, amp: 0, landW: 0, lean: 0, pvy: 0, packV: 0, packA: 0, ri: 0 };

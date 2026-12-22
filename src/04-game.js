@@ -53,10 +53,12 @@ function safety(after) {
 }
 function settings(fromPause) {
   modal(`<h2>Settings</h2>${toggleRow('sRe', 'Reduce effects', 'No flashes, camera sway or dust motes', S.reduce)}${toggleRow('sSnd', 'Sound', 'Generated in your browser', S.sound)}
+  <div class="tog"><div>Graphics quality<small>Now: ${TIER.toUpperCase()}${store.get('quality', 'auto') === 'auto' ? ' (auto)' : ''}. Use Low on older computers and phones.</small></div><button class="btn alt sm" id="sQ">${store.get('quality', 'auto')}</button></div>
   <div class="row" style="justify-content:center"><button class="btn alt sm" id="sSafe">Safety notes</button><button class="btn alt sm" id="sClr">Erase saved data</button></div>
   <div class="row" style="justify-content:center"><button class="btn" id="sBack">Back</button></div>`, { noClose: 1 });
   $('sRe').onclick = e => { S.reduce = !S.reduce; store.set('reduce', S.reduce); e.currentTarget.classList.toggle('on', S.reduce); };
   $('sSnd').onclick = e => { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; e.currentTarget.classList.toggle('on', S.sound); };
+  $('sQ').onclick = () => { const o = ['auto', 'low', 'med', 'high'], c = store.get('quality', 'auto'); store.set('quality', o[(o.indexOf(c) + 1) % 4]); location.reload(); };
   $('sSafe').onclick = () => safety(() => settings(fromPause));
   $('sClr').onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith('ggr_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} S.coins = 0; S.best = {}; $('coinN').textContent = 0; $('sClr').textContent = 'Erased'; };
   $('sBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); };
@@ -67,7 +69,7 @@ function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arr
 function credits(fromPause) {
   modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, Sharmaji's mohalla, every shop name, sign, character and company in it (including ZipDabba) are fictional. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
   <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, people, props and music are made by the game.</p>
-  <p><b>Library:</b> three.js r160, MIT licence.</p><pre>The MIT License
+  <p><b>Libraries:</b> three.js r160 (MIT, text below) and cannon-es physics (MIT, Copyright (c) 2015 cannon.js authors and Pedro Sousa).</p><pre>The MIT License
 
 Copyright © 2010-2023 three.js authors
 
@@ -82,7 +84,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // ---------- NPC pedestrians ----------
 (function npcs() {
   const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['bholu', 'z', 6.3, -70, -14, 1.2]];
-  defs.forEach((d, i) => {
+  defs.slice(0, LOW ? 3 : MED ? 5 : 6).forEach((d, i) => {
     const h = new Human(HUMAN_PRESETS[d[0]]); h.root.visible = true; scene.add(h.root);
     NPCS.push({ h, axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
   });
@@ -94,8 +96,7 @@ function updateNPCs(dt) {
     let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (n.axis === 'x') { x = n.off; z = n.t; }
     n.h.root.position.set(x, 0, z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
-    n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
-    n.h.root.visible = Math.hypot(x - P.x, z - P.z) < 70;
+    const far = Math.hypot(x - P.x, z - P.z); n.h.root.visible = far < (LOW ? 38 : 60); if (n.h.root.visible) n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
   }
 }
 
@@ -135,10 +136,13 @@ function inputVec() {
   ix += STICK.x; iz += -STICK.y; const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; } return { ix, iz, m: Math.min(1, m) };
 }
 function resolve(x, z, r) {
-  for (let k = 0; k < 2; k++) for (const c of COLL) {
-    if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue;
-    const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); let dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
-    if (d < r) { if (d < 1e-4) { const pl = [x - c.x0, c.x1 - x, z - c.z0, c.z1 - z], mi = pl.indexOf(Math.min(...pl)); if (mi === 0) x = c.x0 - r; else if (mi === 1) x = c.x1 + r; else if (mi === 2) z = c.z0 - r; else z = c.z1 + r; } else { x = cx + dx / d * r; z = cz + dz / d * r; } }
+  for (let k = 0; k < 2; k++) {
+    for (const c of COLL) {
+      if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue;
+      const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); let dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+      if (d < r) { if (d < 1e-4) { const pl = [x - c.x0, c.x1 - x, z - c.z0, c.z1 - z], mi = pl.indexOf(Math.min(...pl)); if (mi === 0) x = c.x0 - r; else if (mi === 1) x = c.x1 + r; else if (mi === 2) z = c.z0 - r; else z = c.z1 + r; } else { x = cx + dx / d * r; z = cz + dz / d * r; } }
+    }
+    for (const n of NPCS) { const q = n.h.root.position; if (!n.h.root.visible) continue; const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), rr = r + .32; if (d < rr && d > 1e-4) { x = q.x + dx / d * rr; z = q.z + dz / d * rr; } }
   }
   return [clamp(x, -WORLD.R, WORLD.R), clamp(z, -WORLD.R, WORLD.R)];
 }
@@ -148,19 +152,31 @@ function updatePlayer(dt, locked) {
   const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), rx = -fz, rz = fx;
   let dx = fx * iz + rx * ix, dz = fz * iz + rz * ix; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
   const top = keys.Shift ? 6.8 : 4.2, tgt = m < .08 ? 0 : m < .5 ? 1.7 : top * Math.min(1, .55 + m * .45);
-  P.vx = damp(P.vx, dx * tgt, 6, dt); P.vz = damp(P.vz, dz * tgt, 6, dt);
+  // slower on the way up a slope, a little quicker down; less control in the air
+  const air = P.onGround ? 1 : .35;
+  P.vx = damp(P.vx, dx * tgt, 6 * air, dt); P.vz = damp(P.vz, dz * tgt, 6 * air, dt);
   const sp = Math.hypot(P.vx, P.vz); P.speed = sp;
-  if (sp > .25) { const ty = Math.atan2(-P.vx, -P.vz); let d = ty - P.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); const rate = 11; const turn = d * (1 - Math.exp(-rate * dt)); P.heading += turn; P.lean = damp(P.lean, clamp(turn / dt * .09 * clamp(sp / 4, .3, 1.4), -.5, .5), 10, dt); } else P.lean = damp(P.lean, 0, 8, dt);
-  let nx = P.x + P.vx * dt, nz = P.z + P.vz * dt; [nx, nz] = resolve(nx, nz, .38); P.x = nx; P.z = nz;
-  // jump
-  P.jumpBuf = Math.max(0, P.jumpBuf - dt);
-  if (P.onGround && P.jumpBuf > 0 && !locked) { P.vy = 5.4; P.onGround = false; P.jumpBuf = 0; hero.kick(.3); SFX.jump(); }
-  if (!P.onGround) { P.vy -= 15 * dt; P.y += P.vy * dt; if (P.y <= 0) { P.y = 0; hero.kick(-clamp(-P.vy / 9, .1, .6)); P.vy = 0; P.onGround = true; SFX.land(); } }
+  if (sp > .25) { const ty = Math.atan2(-P.vx, -P.vz); let d = ty - P.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); const turn = d * (1 - Math.exp(-11 * dt)); P.heading += turn; P.lean = damp(P.lean, clamp(turn / dt * .09 * clamp(sp / 4, .3, 1.4), -.5, .5), 10, dt); } else P.lean = damp(P.lean, 0, 8, dt);
+  // move per axis so a tall step blocks only the axis that runs into it (slides along it instead of sticking)
+  let nx = P.x + P.vx * dt, nz = P.z;
+  if (P.onGround && groundY(nx, nz) - P.y > STEP_MAX) { nx = P.x; P.vx = 0; }
+  nz = P.z + P.vz * dt; if (P.onGround && groundY(nx, nz) - P.y > STEP_MAX) { nz = P.z; P.vz = 0; }
+  [nx, nz] = resolve(nx, nz, .38); P.x = nx; P.z = nz;
+  // vertical: follow the ground, jump, fall
+  P.jumpBuf = Math.max(0, P.jumpBuf - dt); const gy = groundY(P.x, P.z);
+  if (P.onGround) {
+    if (P.jumpBuf > 0 && !locked) { P.vy = 5.4; P.onGround = false; P.jumpBuf = 0; hero.kick(.3); SFX.jump(); }
+    else if (gy > P.y) P.y = Math.min(gy, P.y + 5 * dt + (gy - P.y) * Math.min(1, 16 * dt));
+    else if (P.y - gy > .26) { P.onGround = false; P.vy = 0; }
+    else P.y = damp(P.y, gy, 22, dt);
+  }
+  if (!P.onGround) { P.vy -= 15 * dt; P.y += P.vy * dt; if (P.y <= gy && P.vy <= 0) { P.y = gy; hero.kick(-clamp(-P.vy / 9, .1, .6)); P.vy = 0; P.onGround = true; SFX.land(); } }
+  const hy = P.y - gy;
   hero.root.position.set(P.x, P.y, P.z); hero.root.rotation.y = P.heading;
   const carry = G.act && G.act.carrying;
-  const mode = !P.onGround ? 'air' : sp < .12 && !G.act ? 'idle' : sp < .12 ? 'idle' : sp > 2.6 ? 'run' : 'walk';
+  const mode = !P.onGround ? 'air' : sp < .12 ? 'idle' : sp > 2.6 ? 'run' : 'walk';
   const ex = carry && P.onGround ? { holdArms: true, shLx: -1.0, shRx: -1.0, elL: .95, elR: .95, shLz: -.05, shRz: -.05 } : null;
-  hero.animate(dt, mode, { vy: P.vy, y: P.y, lean: P.lean }, mode === 'idle' ? 0 : sp, ex);
+  hero.animate(dt, mode, { vy: P.vy, y: hy, lean: P.lean }, mode === 'idle' ? 0 : sp, ex);
   const ph = Math.sin(hero.A.phase); if (mode !== 'idle' && P.onGround && Math.sign(ph) !== stepSide) { stepSide = Math.sign(ph); if (sp > 1) SFX.step(); }
 }
 
@@ -186,7 +202,7 @@ function updateCamera(dt) {
 }
 
 // ---------- minimap ----------
-const mm = $('minimap'), mx = mm.getContext('2d'), MM = 132, SC = MM / 210; let mmBase = null;
+const mm = $('minimap'), mx = mm.getContext('2d'), MM = 104, SC = MM / 210; let mmBase = null;
 function drawMinimapBase() {
   const c = document.createElement('canvas'); c.width = c.height = MM * 2; const g = c.getContext('2d'); g.scale(2, 2); g.fillStyle = 'rgba(38,30,40,.62)'; g.fillRect(0, 0, MM, MM);
   const X = v => MM / 2 + v * SC, Z = v => MM / 2 + v * SC; g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X(-RW / 2), 0, RW * SC, MM); g.fillRect(0, Z(-CROSS / 2), MM, CROSS * SC);
@@ -210,6 +226,7 @@ function update(dt) {
     const locked = G.act && G.act.lockMove;
     if (!(G.act && G.act.hideHero)) updatePlayer(dt, locked);
     updateNPCs(dt);
+    physStep(dt, P.x, P.y, P.z);
     if (G.act && G.act.update) G.act.update(dt, actAPI);
     // markers
     for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; const k = a.marker; if (!k.g.visible) continue; k.ring.scale.setScalar(1 + Math.sin(G.t * 3) * .05); k.beam.material.opacity = .13 + Math.sin(G.t * 2) * .03; k.lab.position.y = 4.2 + Math.sin(G.t * 1.5) * .12; }
@@ -219,8 +236,8 @@ function update(dt) {
   updateCamera(G.paused ? 0 : dt);
   sun.position.set(P.x - 30, 38, P.z + 26); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
   updateDust(P.x, P.z, G.t);
-  if (!S.reduce) dust.visible = true; else dust.visible = false;
-  drawMinimap();
+  dust.visible = !S.reduce && !LOW;
+  if ((G.frame = (G.frame || 0) + 1) % 4 === 0) drawMinimap();
 }
 
 // ---------- input ----------

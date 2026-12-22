@@ -27,7 +27,7 @@ function plane(w, d, mat, x, z, y, rep) {
   // maidan (gully cricket ground)
   plane(44, 50, dirtM, 42, -34, .02, 4);
   // road markings: dashed centre line, edge lines, zebra
-  const mk = new THREE.MeshStandardMaterial({ color: 0xd9d4c4, roughness: .9, transparent: true, opacity: .8 });
+  const mk = stdMat({ color: 0xd9d4c4, roughness: .9, transparent: true, opacity: .8 });
   for (let z = -L; z < L; z += 6) { if (Math.abs(z) < 9) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(.16, 3), mk); m.rotation.x = -Math.PI / 2; m.position.set(0, .004, z + 1.5); world.add(m); }
   for (let x = -L; x < L; x += 6) { if (Math.abs(x) < 9) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(3, .16), mk); m.rotation.x = -Math.PI / 2; m.position.set(x + 1.5, .004, 0); world.add(m); }
   for (let i = -4; i <= 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, 3.4), mk); m.rotation.x = -Math.PI / 2; m.position.set(i * 1.0, .005, -CROSS / 2 - 2.2); world.add(m); const m2 = m.clone(); m2.position.z = CROSS / 2 + 2.2; world.add(m2); }
@@ -61,7 +61,7 @@ function facadeTile(v) {
   g.fillStyle = 'rgba(60,40,30,.10)'; g.fillRect(0, 0, 256, 12);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
-const facadeMats = [0, 1, 2, 3, 4, 5, 6, 7].map(v => new THREE.MeshStandardMaterial({ map: facadeTile(v), transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
+const facadeMats = [0, 1, 2, 3, 4, 5, 6, 7].map(v => stdMat({ map: facadeTile(v), transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
 const SHOPS = [['SHARMA KIRANA STORE', 'शर्मा किराना', '#2f6fb0'], ['MAA DURGA SWEETS', 'मिठाई', '#c9372c'], ['NEW STAR TAILORS', '', '#e0b030'], ['GUPTA MEDICAL HALL', 'दवाई', '#2e8a5a'], ['RAJU TEA STALL', 'चाय', '#d9702a'], ['CITY MOBILE POINT', '', '#5a4aa8'], ['ANNAPURNA BHOJNALAYA', 'भोजनालय', '#b8372c'], ['BABA PAN CORNER', 'पान', '#2f8a7a'], ['MODERN HAIR SALON', '', '#1f5f8a'], ['SANTOSHI GENERAL STORE', '', '#c47a1a'], ['LUCKY CYCLE MART', '', '#3a8a3a'], ['HARI OM STATIONERS', 'स्टेशनरी', '#a8326a']];
 function shopTex(i, zip) {
   const [en, hi, col] = zip ? ['ZIPDABBA DELIVERY HUB', 'डिलीवरी', '#e8461e'] : SHOPS[i % SHOPS.length];
@@ -87,14 +87,15 @@ function shopTex(i, zip) {
   for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(210,200,180,.5)'; g.beginPath(); g.ellipse(hash(k) * 512, 8 + hash(k + 20) * 96, 3 + hash(k + 40) * 8, 2 + hash(k + 50) * 4, 0, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const shopMats = []; function shopMat(i, zip) { const k = zip ? 'z' : i % SHOPS.length; return shopMats[k] || (shopMats[k] = new THREE.MeshStandardMaterial({ map: shopTex(i, zip), roughness: .85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); }
+const shopMats = []; function shopMat(i, zip) { const k = zip ? 'z' : i % SHOPS.length; return shopMats[k] || (shopMats[k] = stdMat({ map: shopTex(i, zip), roughness: .85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); }
 
 // ---------- buildings ----------
+const wallCache = {}; function wallMat(a, b) { const k = a + '_' + b; if (!wallCache[k]) { const m = plasterM[a].clone(); m.color.setHex(WALLTINT[b]); wallCache[k] = m; } return wallCache[k]; }
 // face = outward normal direction of the street-facing facade: '+x' '-x' '+z' '-z'
 function building(x0, z0, w, d, floors, face, opt) {
   opt = opt || {}; const h = floors * 3.3 + .3, i = Math.floor(hash(x0 * 7.1 + z0 * 3.3) * 1000);
   const geo = new THREE.BoxGeometry(w, h, d); metreUV(geo, 3);
-  const body = new THREE.Mesh(geo, plasterM[i % plasterM.length].clone()); body.material.color.setHex(WALLTINT[(i >> 2) % WALLTINT.length]); body.material.userData = {};
+  const body = new THREE.Mesh(geo, wallMat(i % plasterM.length, (i >> 2) % WALLTINT.length));
   body.position.set(x0 + w / 2, h / 2, z0 + d / 2); body.castShadow = body.receiveShadow = true; world.add(body);
   addColl(x0, x0 + w, z0, z0 + d);
   const cx = x0 + w / 2, cz = z0 + d / 2, rot = { '+x': Math.PI / 2, '-x': -Math.PI / 2, '+z': 0, '-z': Math.PI }[face];
@@ -210,7 +211,7 @@ function cart(x, z, rot, fruit) {
 function stall(x, z, rot, tarp) {
   const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = T(0x7a5a3a, { r: .9 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(wood, .08, 2.3, .08, sx * 1.3, 1.15, sz * 1, g);
-  const tp = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.5, 6, 4), new THREE.MeshStandardMaterial({ color: tarp, roughness: .9, side: THREE.DoubleSide })); tp.rotation.x = -Math.PI / 2 + .12; tp.position.y = 2.35; tp.castShadow = true;
+  const tp = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.5, 6, 4), stdMat({ color: tarp, roughness: .9, side: THREE.DoubleSide })); tp.rotation.x = -Math.PI / 2 + .12; tp.position.y = 2.35; tp.castShadow = true;
   const pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, pa.getZ(i) + Math.sin(pa.getX(i) * 2.2) * .07); tp.geometry.computeVertexNormals(); g.add(tp);
   box(wood, 2.4, .85, .9, 0, .43, .1, g); const cols = [0xe0a82a, 0xc9372c, 0x3a8a3a, 0xe8e0d0, 0xc05a9a];
   for (let i = 0; i < 22; i++) { sph(T(cols[i % 5], { r: .6 }), .11, .09, .11, (i % 11 - 5) * .2, .95, (i < 11 ? -.18 : .22), g); }
@@ -250,8 +251,7 @@ function cow(x, z, rot) {
 })();
 // stumps + pitch strip on the maidan
 (function pitch() {
-  const strip = new THREE.Mesh(new THREE.PlaneGeometry(3, 20), new THREE.MeshStandardMaterial({ color: 0xcfa876, roughness: 1 })); strip.rotation.x = -Math.PI / 2; strip.position.set(42, .03, -36); strip.receiveShadow = true; world.add(strip);
-  for (const dz of [-9.5, 9.5]) for (const dx of [-.12, 0, .12]) { const st = M(new THREE.CylinderGeometry(.018, .018, .75, 6), T(0xe9d9b0, { r: .6 }), 42 + dx, .38, -36 + dz, world); }
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(3, 20), stdMat({ color: 0xcfa876, roughness: 1 })); strip.rotation.x = -Math.PI / 2; strip.position.set(42, .03, -36); strip.receiveShadow = true; world.add(strip);
   // boundary: painted bricks as a boundary rope substitute
   for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283; box(T(0xd8d0c0), .5, .12, .25, 42 + Math.cos(a) * 17, .06, -36 + Math.sin(a) * 19, world); }
 })();
@@ -262,3 +262,28 @@ const dust = (() => {
   const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe6c0, size: .09, transparent: true, opacity: .35, depthWrite: false, sizeAttenuation: true })); p.frustumCulled = false; scene.add(p); return p;
 })();
 function updateDust(px, pz, t) { dust.position.set(Math.round(px / 30) * 30, 0, Math.round(pz / 30) * 30); dust.rotation.y = Math.sin(t * .05) * .05; }
+
+// ---------- bake: merge the static world into a few chunked meshes (huge draw-call saving) ----------
+const solidCache = {};
+function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.roughness === undefined ? .8 : m.roughness) * 4); return solidCache[k] || (solidCache[k] = stdMat({ vertexColors: true, roughness: Math.round((m.roughness === undefined ? .8 : m.roughness) * 4) / 4, metalness: m.metalness > .2 ? .4 : 0 })); }
+function bakeWorld() {
+  world.updateMatrixWorld(true); const buckets = new Map(), lineSeg = []; const CELL = 56;
+  world.traverse(o => {
+    if (o.isLine && !o.isLineSegments) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count - 1; i++) lineSeg.push(a.getX(i), a.getY(i), a.getZ(i), a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)); o.userData.drop = 1; return; }
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return; const g = o.geometry; if (!g.attributes.uv || !g.attributes.normal) return;
+    const e = o.matrixWorld.elements; let m = o.material, solid = false;
+    if (!m.map && !m.normalMap && !m.transparent && !(m.emissive && m.emissive.getHex() > 0)) { solid = true; m = solidMat(m); }
+    const key = m.uuid + '|' + Math.floor(e[12] / CELL) + '|' + Math.floor(e[14] / CELL) + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
+    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: m, c: o.castShadow, r: o.receiveShadow, list: [] }); b.list.push(o);
+  });
+  const drop = []; world.traverse(o => { if (o.userData.drop) drop.push(o); });
+  const baked = new THREE.Group(); let n = 0;
+  for (const b of buckets.values()) {
+    const idx = b.list.every(o => o.geometry.index), geos = b.list.map(o => { let g = o.geometry.clone(); if (!idx && g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (b.mat.vertexColors) { const col = o.material.color, n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); } g.applyMatrix4(o.matrixWorld); return g; });
+    const mg = mergeGeometries(geos, false); if (!mg) continue; const m = new THREE.Mesh(mg, b.mat); m.castShadow = b.c; m.receiveShadow = b.r; baked.add(m); n++;
+    for (const o of b.list) drop.push(o); geos.forEach(g => g.dispose());
+  }
+  for (const o of drop) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.isLine) o.geometry.dispose(); }
+  if (lineSeg.length) baked.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lineSeg, 3)), wireMat));
+  scene.add(baked); return n;
+}
