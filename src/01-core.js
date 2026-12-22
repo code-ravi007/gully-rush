@@ -99,5 +99,5 @@ const G_CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 const G_CONE = new THREE.ConeGeometry(1, 1, 12);
 function M(geo, mat, x, y, z, parent) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; m.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(m); return m; }
 function sph(mat, sx, sy, sz, x, y, z, parent, ol) { const m = M(G_SPH, mat, x, y, z, parent); m.scale.set(sx, sy, sz); if (ol) outline(m, ol); return m; }
-function box(mat, w, h, d, x, y, z, parent, ol) { const m = M(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent); return m; }
+function box(mat, w, h, d, x, y, z, parent, ol) { const geo = new THREE.BoxGeometry(w, h, d); if (mat.userData && mat.userData.rep) metreUV(geo, mat.userData.rep); return M(geo, mat, x, y, z, parent); }
 function grp(x, y, z, parent) { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(g); return g; }

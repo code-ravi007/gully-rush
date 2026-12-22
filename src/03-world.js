@@ -68,8 +68,28 @@ function shopTex(i, zip) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 440; const g = c.getContext('2d');
   // opening with shelves
   g.fillStyle = '#1b1411'; g.fillRect(20, 120, 472, 320);
-  for (let r = 0; r < 4; r++) { g.fillStyle = '#4a3626'; g.fillRect(30, 150 + r * 72, 452, 5); for (let k = 0; k < 14; k++) { g.fillStyle = ['#d94a3a', '#e8c23a', '#3a8ad0', '#f0ece0', '#46a05a', '#c05aa0'][(k * 7 + r * 3 + i) % 6]; const hh = 24 + hash(k + r * 9 + i) * 26; g.fillRect(34 + k * 31, 150 + r * 72 - hh, 24, hh); } }
-  g.fillStyle = 'rgba(40,28,18,.42)'; g.fillRect(20, 120, 472, 320);
+  // shelves: packets, tins, bottles and boxes with shading, labels and dust instead of flat colour bars
+  const mute = c => { const m = /#(..)(..)(..)/.exec(c); return [1, 2, 3].map(j => Math.round(parseInt(m[j], 16) * .82 + 30)); };
+  for (let r = 0; r < 4; r++) {
+    const sy = 150 + r * 72; let gx = 34, k = 0;
+    while (gx < 470) {
+      const h0 = hash(k * 1.7 + r * 9 + i), kind = Math.floor(h0 * 5), w = 18 + Math.floor(hash(k + 3 + r * 5 + i) * 22), hh = 22 + Math.floor(hash(k + r * 7 + i * 2) * 30);
+      const [R, G, B] = mute(['#d94a3a', '#e8c23a', '#3a8ad0', '#f0ece0', '#46a05a', '#c05aa0', '#c98a3a', '#2a6a8a'][(k * 5 + r * 3 + i) % 8]);
+      const x = gx, y = sy - hh;
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x + 3, y + 2, w, hh);                         // contact shadow on the back wall
+      const lg = g.createLinearGradient(x, 0, x + w, 0); lg.addColorStop(0, `rgb(${R * .62 | 0},${G * .62 | 0},${B * .62 | 0})`); lg.addColorStop(.3, `rgb(${R},${G},${B})`); lg.addColorStop(1, `rgb(${R * .5 | 0},${G * .5 | 0},${B * .5 | 0})`);
+      g.fillStyle = lg;
+      if (kind === 0) { g.beginPath(); g.roundRect(x, y + 6, w, hh - 6, 3); g.fill(); g.fillRect(x + w * .3, y, w * .4, 8); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 3, y + 10, 2, hh - 16); }   // bottle
+      else if (kind === 1) { g.fillRect(x, y + 3, w, hh - 3); g.fillStyle = `rgb(${R * 1.1 | 0},${G * 1.1 | 0},${B * 1.1 | 0})`; g.fillRect(x, y, w, 4); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + 3, y + hh * .35, w - 6, hh * .22); }            // tin with label
+      else if (kind === 2) { g.beginPath(); g.moveTo(x, y + 5); g.lineTo(x + w * .15, y); g.lineTo(x + w * .85, y); g.lineTo(x + w, y + 5); g.lineTo(x + w, y + hh); g.lineTo(x, y + hh); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + 4, y + hh * .3, w - 8, 6); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y, w, 3); }       // pouch
+      else { g.fillRect(x, y, w, hh); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 3, y + 5, w - 6, 8); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w - 3, y, 3, hh); }                                   // box
+      g.fillStyle = 'rgba(255,230,190,.10)'; g.fillRect(x, y, w, 2);                                  // dust on the top edge
+      gx += w + 2 + Math.floor(hash(k + 11 + i) * 5); k++;
+    }
+    g.fillStyle = '#5a4430'; g.fillRect(26, sy, 460, 6); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(26, sy + 6, 460, 5);   // shelf plank + shadow underneath
+  }
+  const vg = g.createLinearGradient(0, 120, 0, 440); vg.addColorStop(0, 'rgba(10,6,4,.55)'); vg.addColorStop(.5, 'rgba(30,20,12,.18)'); vg.addColorStop(1, 'rgba(30,20,12,.38)'); g.fillStyle = vg; g.fillRect(20, 120, 472, 320);
+  for (let n = 0; n < 900; n++) { g.fillStyle = `rgba(${hash(n) > .5 ? 255 : 0},${hash(n) > .5 ? 240 : 0},${hash(n) > .5 ? 220 : 0},.05)`; g.fillRect(20 + hash(n * 3.1 + i) * 472, 120 + hash(n * 5.7 + i) * 320, 2, 2); }   // film grain
   // rolled shutter box + half shutter
   const half = i % 3 === 0; if (half) { g.fillStyle = '#7d8088'; g.fillRect(20, 120, 472, 150); g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 124; y < 270; y += 8) g.fillRect(20, y, 472, 2); }
   // counter
@@ -205,7 +225,7 @@ function autoRick(x, z, rot, col) {
   return g;
 }
 function cart(x, z, rot, fruit) {
-  const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = T(0x8a6a44, { r: .9 });
+  const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = photoMat('brown_planks_03', 1.1, { tint: 0xd8c0a0 });
   box(wood, 1.5, .12, 2.4, 0, .75, 0, g); for (const s of [-1, 1]) { const w = M(new THREE.CylinderGeometry(.38, .38, .08, 14), T(0x2a2622), s * .8, .38, .5, g); w.rotation.z = Math.PI / 2; box(wood, .08, .3, 2.4, s * .7, .9, 0, g); }
   box(wood, 1.4, .3, .08, 0, .9, 1.2, g); box(wood, 1.4, .3, .08, 0, .9, -1.2, g);
   const cols = fruit === 0 ? [0xe8741a, 0xd9402a] : fruit === 1 ? [0xd22b25, 0x4a9a3a] : [0xe6c230, 0x3a8a3a];
@@ -214,7 +234,7 @@ function cart(x, z, rot, fruit) {
   addColl(x - .9, x + .9, z - 1.3, z + 1.3);
 }
 function stall(x, z, rot, tarp) {
-  const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = T(0x7a5a3a, { r: .9 });
+  const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = photoMat('brown_planks_03', 1.1, { tint: 0xc8aa88 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(wood, .08, 2.3, .08, sx * 1.3, 1.15, sz * 1, g);
   const tp = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.5, 6, 4), stdMat({ color: tarp, roughness: .9, side: THREE.DoubleSide })); tp.rotation.x = -Math.PI / 2 + .12; tp.position.y = 2.35; tp.castShadow = true;
   const pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, pa.getZ(i) + Math.sin(pa.getX(i) * 2.2) * .07); tp.geometry.computeVertexNormals(); g.add(tp);
@@ -227,7 +247,7 @@ function scooter(x, z, rot, col) {
   box(b, .45, .5, 1.1, 0, .6, 0, g); box(k, .4, .1, .7, 0, .95, -.1, g); box(b, .35, .5, .2, 0, .85, -.6, g); box(k, .7, .06, .06, 0, 1.15, -.55, g);
   for (const wz of [-.65, .65]) { const w = M(new THREE.CylinderGeometry(.26, .26, .12, 12), k, 0, .26, wz, g); w.rotation.z = Math.PI / 2; } addColl(x - .4, x + .4, z - .8, z + .8);
 }
-function drum(x, z, col) { M(new THREE.CylinderGeometry(.3, .3, .9, 12), T(col, { r: .5 }), x, .45, z, world); addColl(x - .3, x + .3, z - .3, z + .3); }
+function drum(x, z, col) { M(metreUV(new THREE.CylinderGeometry(.3, .3, .9, 12), 1.2), photoMat('blue_metal_plate', 1.2, { ns: .8 }), x, .45, z, world); addColl(x - .3, x + .3, z - .3, z + .3); }
 function garbage(x, z) { for (let i = 0; i < 12; i++) { const m = sph(T([0x6a5a4a, 0xc9c4b8, 0x3a4a3a, 0xa8453a, 0x2a2a30][i % 5], { r: .95 }), .12 + hash(i + x) * .14, .08 + hash(i) * .1, .12 + hash(i + 4) * .14, x + (hash(i * 3 + z) - .5) * 1.2, .08, z + (hash(i * 7 + x) - .5) * 1.0, world); } }
 function cow(x, z, rot) {
   const g = grp(x, 0, z, world); g.rotation.y = rot; const hide = T(0xe9e2d3, { r: .8 }), dk = T(0x8a6a4a, { r: .8 });
