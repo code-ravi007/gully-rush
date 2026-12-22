@@ -1,4 +1,4 @@
-/* Gajju Gully Rush - core: renderer, toon materials, helpers. All art is procedural and original. */
+/* Gully Rush open world - core: renderer, lights, PBR helpers, texture loading. */
 'use strict';
 const Q = new URLSearchParams(location.search);
 const MANUAL = Q.has('manual');
@@ -23,31 +23,49 @@ const S = {
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const FOG = 0xf0cfb4;
-scene.fog = new THREE.Fog(FOG, 45, 170);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
+const FOG = 0xd8bfa6;
+scene.fog = new THREE.FogExp2(FOG, .0105);   // dust and haze
+scene.background = new THREE.Color(0xc9b9a8);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 420);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
-// sky: gradient dome used as background and as the image-based light (PMREM)
-(function () {
-  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#3f86c9'); gr.addColorStop(.42, '#8fc0e2'); gr.addColorStop(.7, '#f3dcc0'); gr.addColorStop(1, '#f0cfb4');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
-  const env = new THREE.Scene();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide })); env.add(dome);
-  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 11, 7) })); sunDisc.position.set(-25, 30, 25); env.add(sunDisc);
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .02).texture; scene.environmentIntensity = .75;
-})();
-
+// image-based light + sky from a real photographed HDRI (Poly Haven, CC0), loaded async
+const ASSET = 'assets/';
+function loadHDRI() {
+  return new Promise(res => {
+    new RGBELoader().load(ASSET + 'tex/evening_road_01_1k.hdr', t => {
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = .85;
+      scene.background = t; scene.backgroundBlurriness = .04; scene.backgroundIntensity = .9; res(t);
+    }, undefined, () => res(null));
+  });
+}
 // lights: warm low sun with soft shadows + sky fill
-const hemi = new THREE.HemisphereLight(0xcfe3f5, 0xd9a58e, .75); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe2b8, 3.3); sun.position.set(-9, 19, 14); scene.add(sun); scene.add(sun.target);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = 3;
-const sc = sun.shadow.camera; sc.left = -20; sc.right = 20; sc.top = 40; sc.bottom = -34; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
+const hemi = new THREE.HemisphereLight(0xd8e4f0, 0xc09a80, .55); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffd9a8, 3.1); sun.position.set(-30, 38, 26); scene.add(sun); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3;
+const sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 140; sc.updateProjectionMatrix();
+const texLoader = new THREE.TextureLoader(); const texCache = {};
+// photo material from Poly Haven set <name>: diffuse + normal + roughness. rep = metres per tile.
+function photoMat(name, rep, o) {
+  o = o || {}; const key = name + rep + JSON.stringify(o); if (texCache[key]) return texCache[key];
+  const ld = (suf, srgb) => { const t = texLoader.load(ASSET + 'tex/' + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const m = new THREE.MeshStandardMaterial({ map: ld('diff', 1), normalMap: ld('nor_gl'), roughnessMap: ld('rough'), roughness: 1, color: o.tint === undefined ? 0xffffff : o.tint });
+  m.normalScale.set(o.ns === undefined ? 1.1 : o.ns, o.ns === undefined ? 1.1 : o.ns); m.userData.rep = rep; return (texCache[key] = m);
+}
+// give a mesh UVs in metres so a photo tile repeats every `rep` metres (box faces handled individually)
+function metreUV(geo, rep, ox, oy) {
+  const uv = geo.attributes.uv, pos = geo.attributes.position, n = geo.attributes.normal;
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i));
+    let u, v; if (ny > .6) { u = pos.getX(i); v = pos.getZ(i); } else if (nx > .6) { u = pos.getZ(i); v = pos.getY(i); } else { u = pos.getX(i); v = pos.getY(i); }
+    uv.setXY(i, u / rep + (ox || 0), v / rep + (oy || 0));
+  }
+  return geo;
+}
 
 // PBR materials (kept the T() name so the world code stays the same)
 const gradMap = null;

@@ -1,0 +1,268 @@
+/* Open-world game loop: movement, camera, minimap, audio, UI, and the activity system. */
+const $ = id => document.getElementById(id);
+const G = { t: 0, mode: 'boot', paused: false, coinsRun: 0, act: null, camOverride: null, prompt: null, loaded: false };
+const hero = new Human(HUMAN_PRESETS.gudu); scene.add(hero.root);
+const P = { x: -1.5, z: 12, y: 0, vy: 0, vx: 0, vz: 0, heading: Math.PI, speed: 0, lean: 0, onGround: true, jumpBuf: 0 };
+const CAM = { yaw: 0, pitch: .3, dist: 4.4, x: 0, y: 3, z: 0, lx: 0, ly: 1.4, lz: 0, targetYaw: 0 };
+const keys = {}; const STICK = { x: 0, y: 0, active: false, id: null, ox: 0, oy: 0 };
+
+// ---------- audio (generated) ----------
+const AU = { ctx: null, master: null, on: false };
+function audioInit() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  try { AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); AU.master = AU.ctx.createGain(); AU.master.gain.value = S.sound ? .5 : 0; AU.master.connect(AU.ctx.destination); AU.on = true; startAmbience(); } catch (e) {}
+}
+function tone(f, d, type, vol, slide, when) {
+  if (!AU.on || !S.sound) return; const c = AU.ctx, t0 = when || c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t0 + d);
+  g.gain.setValueAtTime(vol || .08, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d); o.connect(g); g.connect(AU.master); o.start(t0); o.stop(t0 + d + .02);
+}
+function noise(d, vol, f0, f1) {
+  if (!AU.on || !S.sound) return; const c = AU.ctx, n = c.sampleRate * d, b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(f0, c.currentTime); f.frequency.exponentialRampToValueAtTime(f1, c.currentTime + d);
+  const g = c.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(AU.master); s.start();
+}
+function startAmbience() { // soft street hum: filtered noise + distant horn now and then
+  const c = AU.ctx, n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .97 + (Math.random() * 2 - 1) * .03; a[i] = l; }
+  const s = c.createBufferSource(); s.buffer = b; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const g = c.createGain(); g.gain.value = .5; s.connect(f); f.connect(g); g.connect(AU.master); s.start();
+  setInterval(() => { if (!G.paused && Math.random() < .35) { const f0 = 380 + Math.random() * 120; tone(f0, .35, 'square', .012, 1); tone(f0 * 1.25, .35, 'square', .01, 1); } }, 5000);
+}
+const SFX = {
+  coin() { tone(988, .07, 'square', .05); tone(1319, .12, 'square', .05, 1, AU.ctx && AU.ctx.currentTime + .06); }, ui() { tone(520, .06, 'square', .04); },
+  step() { noise(.07, .05, 500, 200); }, jump() { tone(220, .15, 'triangle', .08, 1.8); }, land() { noise(.1, .09, 300, 100); },
+  hit() { noise(.12, .3, 2500, 900); tone(180, .1, 'square', .08, .5); }, six() { noise(.3, .25, 3000, 1200); tone(440, .3, 'triangle', .08, 2); }, out() { noise(.35, .3, 800, 120); tone(120, .3, 'sawtooth', .1, .5); }, bowl() { noise(.2, .06, 600, 1800); }
+};
+
+// ---------- toasts / modals ----------
+function toast(msg) { const e = $('toast'); e.textContent = msg; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
+function popCoin() { const e = $('coinpill'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+function addCoins(n) { S.coins += n; store.set('coins', S.coins); $('coinN').textContent = S.coins; popCoin(); }
+function modal(html, o) { $('modalCard').innerHTML = html; $('modal').classList.remove('hidden'); $('modal').dataset.noclose = o && o.noClose ? '1' : ''; G.modalOpen = true; }
+function closeModal() { $('modal').classList.add('hidden'); G.modalOpen = false; }
+function toggleRow(id, label, sub, on) { return `<div class="tog"><div>${label}<small>${sub}</small></div><div class="sw ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${on}"></div></div>`; }
+function safety(after) {
+  modal(`<h2>Before you play</h2><ul>
+  <li><b>Photosensitivity:</b> the game has camera moves, bright flares and sparkles. Turn on <b>Reduce effects</b> in Settings to remove flashes, camera shake and sway. Stop playing if you feel unwell.</li>
+  <li><b>Take breaks:</b> rest your eyes and stretch about every 20 minutes.</li>
+  <li><b>Do not imitate stunts:</b> this is a game. Do not run, jump or play cricket on real roads, and never go near railway lines or moving vehicles.</li>
+  <li><b>Sound:</b> the game makes sounds. Check your volume, or mute in Settings.</li>
+  <li><b>Privacy:</b> your coins, best scores and settings are saved only in this browser (local storage). Nothing is sent anywhere. No accounts, no ads, no tracking.</li></ul>
+  <div class="row" style="justify-content:center"><button class="btn alt sm" id="mRe">Reduce effects: ${S.reduce ? 'ON' : 'OFF'}</button><button class="btn" id="mOk">I understand</button></div>`, { noClose: 1 });
+  $('mRe').onclick = () => { S.reduce = !S.reduce; store.set('reduce', S.reduce); $('mRe').textContent = 'Reduce effects: ' + (S.reduce ? 'ON' : 'OFF'); };
+  $('mOk').onclick = () => { S.warned = true; store.set('warned', true); closeModal(); if (after) after(); };
+}
+function settings(fromPause) {
+  modal(`<h2>Settings</h2>${toggleRow('sRe', 'Reduce effects', 'No flashes, camera sway or dust motes', S.reduce)}${toggleRow('sSnd', 'Sound', 'Generated in your browser', S.sound)}
+  <div class="row" style="justify-content:center"><button class="btn alt sm" id="sSafe">Safety notes</button><button class="btn alt sm" id="sClr">Erase saved data</button></div>
+  <div class="row" style="justify-content:center"><button class="btn" id="sBack">Back</button></div>`, { noClose: 1 });
+  $('sRe').onclick = e => { S.reduce = !S.reduce; store.set('reduce', S.reduce); e.currentTarget.classList.toggle('on', S.reduce); };
+  $('sSnd').onclick = e => { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; e.currentTarget.classList.toggle('on', S.sound); };
+  $('sSafe').onclick = () => safety(() => settings(fromPause));
+  $('sClr').onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith('ggr_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} S.coins = 0; S.best = {}; $('coinN').textContent = 0; $('sClr').textContent = 'Erased'; };
+  $('sBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); };
+}
+function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
+  $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
+function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
+function credits(fromPause) {
+  modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, Sharmaji's mohalla, every shop name, sign, character and company in it (including ZipDabba) are fictional. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
+  <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, people, props and music are made by the game.</p>
+  <p><b>Library:</b> three.js r160, MIT licence.</p><pre>The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre>
+  <div class="row" style="justify-content:center"><button class="btn" id="cBack">Back</button></div>`, { noClose: 1 }); $('cBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); };
+}
+
+// ---------- NPC pedestrians ----------
+(function npcs() {
+  const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['bholu', 'z', 6.3, -70, -14, 1.2]];
+  defs.forEach((d, i) => {
+    const h = new Human(HUMAN_PRESETS[d[0]]); h.root.visible = true; scene.add(h.root);
+    NPCS.push({ h, axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
+  });
+})();
+function updateNPCs(dt) {
+  for (const n of NPCS) {
+    let sp = n.sp;
+    if (n.wait > 0) { n.wait -= dt; sp = 0; } else { n.t += n.dir * n.sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
+    let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    if (n.axis === 'x') { x = n.off; z = n.t; }
+    n.h.root.position.set(x, 0, z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
+    n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
+    n.h.root.visible = Math.hypot(x - P.x, z - P.z) < 70;
+  }
+}
+
+// ---------- activity system ----------
+// An activity = a place in the world + a mini-game. Register one and it gets a marker, a minimap blip, an enter prompt and a reward flow.
+//   { id, name, blurb, site:{x,z}, color, enter(api), update(dt, api), input(action, api), exit() }   api.finish({title, lines, coins})
+const ACTIVITIES = {};
+function registerActivity(a) {
+  ACTIVITIES[a.id] = a;
+  const g = new THREE.Group(); g.position.set(a.site.x, 0, a.site.z);
+  const col = new THREE.Color(a.color);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06; g.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 14, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); beam.position.y = 7; g.add(beam);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(20,16,30,.78)'; x.beginPath(); x.roundRect(0, 16, 512, 96, 48); x.fill(); x.fillStyle = a.color; x.beginPath(); x.arc(64, 64, 34, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 40px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(a.name, 116, 66, 380);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false })); lab.scale.set(5, 1.25, 1); lab.position.y = 4.2; g.add(lab);
+  scene.add(g); a.marker = { g, ring, beam, lab };
+}
+function nearMarker() { let best = null, bd = 1e9; for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; if (!a.site || a.disabled) continue; const d = Math.hypot(a.site.x - P.x, a.site.z - P.z); if (d < bd) { bd = d; best = a; } } return best && bd < 2.6 ? best : null; }
+function startActivity(id) {
+  const a = ACTIVITIES[id]; if (!a || G.act) return; G.act = a; G.mode = 'activity'; a.marker.g.visible = false; $('prompt').classList.add('hidden'); a.enter(actAPI); SFX.ui();
+}
+const actAPI = {
+  hero, P, toast, addCoins, SFX, hud(html) { const e = $('objective'); if (html) { e.innerHTML = html; e.classList.remove('hidden'); } else e.classList.add('hidden'); },
+  camera(c) { G.camOverride = c; },
+  finish(res) {
+    const a = G.act; if (!a) return; if (a.exit) a.exit(actAPI); G.act = null; G.mode = 'free'; G.camOverride = null; this.hud(null); a.marker.g.visible = true; hero.root.visible = true;
+    P.vx = P.vz = 0; if (res.coins) addCoins(res.coins);
+    if (res.best !== undefined) { S.best = S.best || {}; const prev = S.best[a.id] || 0; if (res.best > prev) { S.best[a.id] = res.best; store.set('best', S.best); res.lines.push('New best!'); } }
+    G.paused = true; modal(`<h2>${res.title}</h2>${res.lines.map(l => `<div class="stat"><span>${l}</span></div>`).join('')}<div class="stat"><span>Coins earned</span><b>+${res.coins || 0}</b></div><div class="row" style="justify-content:center"><button class="btn big" id="rOk">BACK TO THE STREET</button></div>`, { noClose: 1 });
+    $('rOk').onclick = () => { closeModal(); G.paused = false; };
+  }
+};
+
+// ---------- player update ----------
+function inputVec() {
+  let ix = (keys.d || keys.ArrowRight ? 1 : 0) - (keys.a || keys.ArrowLeft ? 1 : 0), iz = (keys.w || keys.ArrowUp ? 1 : 0) - (keys.s || keys.ArrowDown ? 1 : 0);
+  ix += STICK.x; iz += -STICK.y; const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; } return { ix, iz, m: Math.min(1, m) };
+}
+function resolve(x, z, r) {
+  for (let k = 0; k < 2; k++) for (const c of COLL) {
+    if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue;
+    const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); let dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+    if (d < r) { if (d < 1e-4) { const pl = [x - c.x0, c.x1 - x, z - c.z0, c.z1 - z], mi = pl.indexOf(Math.min(...pl)); if (mi === 0) x = c.x0 - r; else if (mi === 1) x = c.x1 + r; else if (mi === 2) z = c.z0 - r; else z = c.z1 + r; } else { x = cx + dx / d * r; z = cz + dz / d * r; } }
+  }
+  return [clamp(x, -WORLD.R, WORLD.R), clamp(z, -WORLD.R, WORLD.R)];
+}
+let stepSide = 0;
+function updatePlayer(dt, locked) {
+  const { ix, iz, m } = locked ? { ix: 0, iz: 0, m: 0 } : inputVec();
+  const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), rx = -fz, rz = fx;
+  let dx = fx * iz + rx * ix, dz = fz * iz + rz * ix; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+  const top = keys.Shift ? 6.8 : 4.2, tgt = m < .08 ? 0 : m < .5 ? 1.7 : top * Math.min(1, .55 + m * .45);
+  P.vx = damp(P.vx, dx * tgt, 6, dt); P.vz = damp(P.vz, dz * tgt, 6, dt);
+  const sp = Math.hypot(P.vx, P.vz); P.speed = sp;
+  if (sp > .25) { const ty = Math.atan2(-P.vx, -P.vz); let d = ty - P.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); const rate = 11; const turn = d * (1 - Math.exp(-rate * dt)); P.heading += turn; P.lean = damp(P.lean, clamp(turn / dt * .09 * clamp(sp / 4, .3, 1.4), -.5, .5), 10, dt); } else P.lean = damp(P.lean, 0, 8, dt);
+  let nx = P.x + P.vx * dt, nz = P.z + P.vz * dt; [nx, nz] = resolve(nx, nz, .38); P.x = nx; P.z = nz;
+  // jump
+  P.jumpBuf = Math.max(0, P.jumpBuf - dt);
+  if (P.onGround && P.jumpBuf > 0 && !locked) { P.vy = 5.4; P.onGround = false; P.jumpBuf = 0; hero.kick(.3); SFX.jump(); }
+  if (!P.onGround) { P.vy -= 15 * dt; P.y += P.vy * dt; if (P.y <= 0) { P.y = 0; hero.kick(-clamp(-P.vy / 9, .1, .6)); P.vy = 0; P.onGround = true; SFX.land(); } }
+  hero.root.position.set(P.x, P.y, P.z); hero.root.rotation.y = P.heading;
+  const carry = G.act && G.act.carrying;
+  const mode = !P.onGround ? 'air' : sp < .12 && !G.act ? 'idle' : sp < .12 ? 'idle' : sp > 2.6 ? 'run' : 'walk';
+  const ex = carry && P.onGround ? { holdArms: true, shLx: -1.0, shRx: -1.0, elL: .95, elR: .95, shLz: -.05, shRz: -.05 } : null;
+  hero.animate(dt, mode, { vy: P.vy, y: P.y, lean: P.lean }, mode === 'idle' ? 0 : sp, ex);
+  const ph = Math.sin(hero.A.phase); if (mode !== 'idle' && P.onGround && Math.sign(ph) !== stepSide) { stepSide = Math.sign(ph); if (sp > 1) SFX.step(); }
+}
+
+// ---------- camera ----------
+function camBlocked(x, y, z) { if (y > 10) return false; for (const c of COLL) if (x > c.x0 - .25 && x < c.x1 + .25 && z > c.z0 - .25 && z < c.z1 + .25) return true; return false; }
+function updateCamera(dt) {
+  const asp = camera.aspect, fov = clamp(2 * Math.atan(.62 / asp) * 180 / Math.PI + 12, 52, 78);
+  if (G.camOverride) {
+    const o = typeof G.camOverride === 'function' ? G.camOverride(dt) : G.camOverride;
+    CAM.x = damp(CAM.x, o.x, o.k || 5, dt); CAM.y = damp(CAM.y, o.y, o.k || 5, dt); CAM.z = damp(CAM.z, o.z, o.k || 5, dt); CAM.lx = damp(CAM.lx, o.lx, o.k || 6, dt); CAM.ly = damp(CAM.ly, o.ly, o.k || 6, dt); CAM.lz = damp(CAM.lz, o.lz, o.k || 6, dt);
+    camera.position.set(CAM.x, CAM.y, CAM.z); camera.lookAt(CAM.lx, CAM.ly, CAM.lz); camera.fov = o.fov || fov; camera.updateProjectionMatrix(); return;
+  }
+  const py = 1.5 + (P.onGround ? 0 : P.y * .5), cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
+  let dist = CAM.dist; const ox = P.x, oz = P.z;
+  const dirx = Math.sin(CAM.yaw) * cp, diry = sp, dirz = Math.cos(CAM.yaw) * cp;
+  for (let d = dist; d > 1.2; d -= .35) { if (!camBlocked(ox + dirx * d, py + diry * d, oz + dirz * d)) { dist = d; break; } dist = d - .35; }
+  const tx = ox + dirx * dist, ty = py + diry * dist, tz = oz + dirz * dist;
+  CAM.x = damp(CAM.x, tx, 11, dt); CAM.y = damp(CAM.y, ty, 11, dt); CAM.z = damp(CAM.z, tz, 11, dt);
+  CAM.lx = damp(CAM.lx, ox - dirx * .6, 14, dt); CAM.ly = damp(CAM.ly, py - .15, 12, dt); CAM.lz = damp(CAM.lz, oz - dirz * .6, 14, dt);
+  const bob = S.reduce ? 0 : Math.sin(hero.A.phase * 2) * .012 * clamp(P.speed / 4, 0, 1.4);
+  camera.position.set(CAM.x, CAM.y + bob, CAM.z); camera.lookAt(CAM.lx, CAM.ly, CAM.lz);
+  camera.fov = damp(camera.fov, fov + (S.reduce ? 0 : clamp(P.speed - 4, 0, 3) * 1.2), 5, dt); camera.updateProjectionMatrix();
+}
+
+// ---------- minimap ----------
+const mm = $('minimap'), mx = mm.getContext('2d'), MM = 132, SC = MM / 210; let mmBase = null;
+function drawMinimapBase() {
+  const c = document.createElement('canvas'); c.width = c.height = MM * 2; const g = c.getContext('2d'); g.scale(2, 2); g.fillStyle = 'rgba(38,30,40,.62)'; g.fillRect(0, 0, MM, MM);
+  const X = v => MM / 2 + v * SC, Z = v => MM / 2 + v * SC; g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X(-RW / 2), 0, RW * SC, MM); g.fillRect(0, Z(-CROSS / 2), MM, CROSS * SC);
+  g.fillStyle = 'rgba(205,160,110,.45)'; g.fillRect(X(20), Z(-60), 44 * SC, 50 * SC);
+  g.fillStyle = 'rgba(255,255,255,.1)'; for (const b of COLL) if (b.x1 - b.x0 > 5 && b.z1 - b.z0 > 5) g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * SC, (b.z1 - b.z0) * SC); mmBase = c;
+}
+function drawMinimap() {
+  if (!mmBase) drawMinimapBase(); mx.clearRect(0, 0, MM, MM); mx.save(); mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2, 0, 7); mx.clip(); mx.drawImage(mmBase, 0, 0, MM, MM);
+  const X = v => MM / 2 + v * SC; const dots = [];
+  for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; if (a.site && !a.disabled && a.marker.g.visible) dots.push([a.site.x, a.site.z, a.color]); }
+  if (G.act && G.act.targets) for (const t of G.act.targets()) dots.push([t.x, t.z, '#ffe45e']);
+  for (const [x, z, col] of dots) { mx.fillStyle = col; mx.beginPath(); mx.arc(X(x), X(z), 4, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 1.5; mx.stroke(); }
+  mx.translate(X(P.x), X(P.z)); mx.rotate(-P.heading + Math.PI); mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -6); mx.lineTo(4.5, 5); mx.lineTo(0, 2.5); mx.lineTo(-4.5, 5); mx.closePath(); mx.fill(); mx.restore();
+  mx.strokeStyle = 'rgba(255,255,255,.5)'; mx.lineWidth = 2; mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2 - 1, 0, 7); mx.stroke();
+}
+
+// ---------- main update ----------
+function update(dt) {
+  G.t += dt; if (!G.loaded) return;
+  if (!G.paused) {
+    const locked = G.act && G.act.lockMove;
+    if (!(G.act && G.act.hideHero)) updatePlayer(dt, locked);
+    updateNPCs(dt);
+    if (G.act && G.act.update) G.act.update(dt, actAPI);
+    // markers
+    for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; const k = a.marker; if (!k.g.visible) continue; k.ring.scale.setScalar(1 + Math.sin(G.t * 3) * .05); k.beam.material.opacity = .13 + Math.sin(G.t * 2) * .03; k.lab.position.y = 4.2 + Math.sin(G.t * 1.5) * .12; }
+    const nm = G.act ? null : nearMarker(); const pr = $('prompt');
+    if (nm) { pr.classList.remove('hidden'); $('promptT').textContent = nm.name + ' - ' + nm.blurb; G.prompt = nm; } else { pr.classList.add('hidden'); G.prompt = null; }
+  }
+  updateCamera(G.paused ? 0 : dt);
+  sun.position.set(P.x - 30, 38, P.z + 26); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
+  updateDust(P.x, P.z, G.t);
+  if (!S.reduce) dust.visible = true; else dust.visible = false;
+  drawMinimap();
+}
+
+// ---------- input ----------
+addEventListener('keydown', e => {
+  if (e.repeat && e.key !== 'q' && e.key !== 'e') return; const k = e.key; audioInit();
+  if (G.modalOpen) { if (k === 'Escape' && $('modal').dataset.noclose !== '1') closeModal(); return; }
+  keys[k.length === 1 ? k.toLowerCase() : k] = true;
+  if (k === ' ') { e.preventDefault(); P.jumpBuf = .15; if (G.act && G.act.input) G.act.input('action', actAPI); }
+  else if ((k === 'e' || k === 'E' || k === 'Enter') && G.prompt) startActivity(G.prompt.id);
+  else if (k === 'p' || k === 'P' || k === 'Escape') { if (!G.paused) pauseMenu(); }
+  else if (k === 'm' || k === 'M') { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; }
+  else if (k.startsWith('Arrow') || k === 'Shift') e.preventDefault();
+});
+addEventListener('keyup', e => { const k = e.key; keys[k.length === 1 ? k.toLowerCase() : k] = false; if (k === 'Shift') keys.Shift = false; });
+let drag = null;
+addEventListener('pointerdown', e => {
+  audioInit(); if (e.target.closest('.btn,.card,.sw,#prompt')) return; if (G.modalOpen) return;
+  const left = e.clientX < innerWidth * .45 && e.pointerType === 'touch';
+  if (left) { STICK.active = true; STICK.id = e.pointerId; STICK.ox = e.clientX; STICK.oy = e.clientY; $('stick').style.cssText = `left:${e.clientX - 55}px;top:${e.clientY - 55}px`; $('stick').classList.remove('hidden'); }
+  else { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; if (G.act && G.act.input) G.act.input('tap', actAPI); }
+});
+addEventListener('pointermove', e => {
+  if (STICK.active && e.pointerId === STICK.id) { let dx = e.clientX - STICK.ox, dy = e.clientY - STICK.oy; const m = Math.hypot(dx, dy), r = 55; if (m > r) { dx *= r / m; dy *= r / m; } STICK.x = dx / r; STICK.y = dy / r; $('knob').style.transform = `translate(${dx}px,${dy}px)`; }
+  else if (drag && e.pointerId === drag.id) { CAM.yaw -= (e.clientX - drag.x) * .0055; CAM.pitch = clamp(CAM.pitch + (e.clientY - drag.y) * .004, .02, 1.1); drag.x = e.clientX; drag.y = e.clientY; }
+});
+const endPtr = e => { if (STICK.active && e.pointerId === STICK.id) { STICK.active = false; STICK.x = STICK.y = 0; $('stick').classList.add('hidden'); $('knob').style.transform = ''; } if (drag && e.pointerId === drag.id) drag = null; };
+addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
+document.addEventListener('visibilitychange', () => { if (document.hidden && !G.paused && !G.modalOpen) pauseMenu(); });
+function qeLoop(dt) { if (keys.q) CAM.yaw += 1.8 * dt; if (keys.e && !G.prompt) CAM.yaw -= 1.8 * dt; }
+$('pause').onclick = () => { if (!G.paused) pauseMenu(); };
+$('actBtn').onclick = () => { if (G.prompt) startActivity(G.prompt.id); };
+$('prompt').onclick = () => { if (G.prompt) startActivity(G.prompt.id); };
+$('jumpBtn').onclick = () => { P.jumpBuf = .15; if (G.act && G.act.input) G.act.input('action', actAPI); };
+
+// ---------- loop ----------
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now();
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; qeLoop(dt); update(dt); renderer.render(scene, camera); }
+function begin() {
+  G.loaded = true; G.mode = 'free'; $('loading').classList.add('hidden'); $('coinN').textContent = S.coins; $('hud').classList.remove('hidden');
+  CAM.yaw = 0; CAM.x = P.x; CAM.z = P.z + 5; CAM.y = 3; if (!S.warned) safety(); 
+}
+$('hud').classList.add('hidden');
+G.begin = begin;

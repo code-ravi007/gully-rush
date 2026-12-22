@@ -1,27 +1,14 @@
 <canvas id="c"></canvas><div class="vig"></div>
 <div id="hud" class="hidden">
  <button class="btn sq alt" id="pause" aria-label="Pause">&#10074;&#10074;</button>
- <div id="score"><span id="scoreN">0</span><small id="scoreM">0 m</small></div>
  <div id="coinpill"><i class="coin"></i><span id="coinN">0</span></div>
+ <canvas id="minimap" width="132" height="132"></canvas>
+ <div id="objective" class="hidden"></div>
  <div id="toast"></div>
+ <button id="prompt" class="hidden"><span class="key">E</span><span id="promptT"></span></button>
+ <button class="btn sq alt" id="jumpBtn" aria-label="Jump">&#8679;</button>
+ <div id="stick" class="hidden"><div id="knob"></div></div>
 </div>
-<div id="menu" class="panel">
- <h1 class="logo">GULLY<span>RUSH</span></h1>
- <p class="tag">Sharmaji ka mohalla is on a deadline. Run, Gudu, run.</p>
- <div id="menubtm">
-  <button class="btn big" id="play">PLAY</button>
-  <div class="row"><button class="btn alt sm" id="bHow">How to play</button><button class="btn alt sm" id="bSet">Settings</button><button class="btn alt sm" id="bCred">Credits</button></div>
-  <div style="color:#fff;font-weight:800;font-size:13px;-webkit-text-stroke:4px #3a1d63;paint-order:stroke fill" id="best"></div>
- </div>
-</div>
-<div id="over" class="panel hidden"><div class="card" style="text-align:center">
- <h2>Run over</h2><div class="big-score" id="oScore">0</div>
- <div class="stat"><span>Distance</span><b id="oDist">0 m</b></div>
- <div class="stat"><span>Coins</span><b id="oCoins">0</b></div>
- <div class="stat"><span>Best</span><b id="oBest">0</b></div>
- <p id="oNote" class="hidden"></p>
- <div class="row" style="justify-content:center"><button class="btn big" id="retry">RUN AGAIN</button></div>
- <div class="row" style="justify-content:center"><button class="btn alt sm" id="toMenu">Menu</button></div>
- <p style="font-size:12px;text-align:center;opacity:.7;margin:8px 0 0">Space / Enter / tap to retry instantly</p>
-</div></div>
-<div id="modal" class="panel hidden" style="background:rgba(58,29,99,.6)"><div class="card" id="modalCard"></div></div>
+<div id="loading" class="panel"><h1 class="logo">GULLY<span>RUSH</span></h1><p class="tag" id="loadMsg">Loading the mohalla...</p></div>
+<div id="modal" class="panel hidden" style="background:rgba(20,10,30,.55)"><div class="card" id="modalCard"></div></div>
+<button class="hidden" id="actBtn"></button>
