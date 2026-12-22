@@ -63,18 +63,60 @@ function facadeTile(v) {
 }
 const facadeMats = [0, 1, 2, 3, 4, 5, 6, 7].map(v => stdMat({ map: facadeTile(v), transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
 const SHOPS = [['SHARMA KIRANA STORE', 'शर्मा किराना', '#2f6fb0'], ['MAA DURGA SWEETS', 'मिठाई', '#c9372c'], ['NEW STAR TAILORS', '', '#e0b030'], ['GUPTA MEDICAL HALL', 'दवाई', '#2e8a5a'], ['RAJU TEA STALL', 'चाय', '#d9702a'], ['CITY MOBILE POINT', '', '#5a4aa8'], ['ANNAPURNA BHOJNALAYA', 'भोजनालय', '#b8372c'], ['BABA PAN CORNER', 'पान', '#2f8a7a'], ['MODERN HAIR SALON', '', '#1f5f8a'], ['SANTOSHI GENERAL STORE', '', '#c47a1a'], ['LUCKY CYCLE MART', '', '#3a8a3a'], ['HARI OM STATIONERS', 'स्टेशनरी', '#a8326a']];
-function shopTex(i, zip) {
-  const [en, hi, col] = zip ? ['ZIPDABBA DELIVERY HUB', 'डिलीवरी', '#e8461e'] : SHOPS[i % SHOPS.length];
-  const c = document.createElement('canvas'); c.width = 512; c.height = 440; const g = c.getContext('2d');
-  // opening with shelves
-  g.fillStyle = '#1b1411'; g.fillRect(20, 120, 472, 320);
+// shop interiors differ by trade: general shelves, sweet trays, cloth rolls, phone wall, mirrors, cycle parts...
+function drawInterior(g, i, en) {
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  const lin = (x0, y0, x1, y1, stops) => { const l = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, c]) => l.addColorStop(t, c)); return l; };
+  const t = en.split(' ').slice(-1)[0], t2 = en;
+  if (/SWEETS|BHOJNALAYA/.test(t2)) { // glass counter with trays of mithai, hanging bulb glow
+    g.fillStyle = lin(0, 120, 0, 440, [[0, '#2a1a10'], [1, '#120a06']]); g.fillRect(20, 120, 472, 320);
+    g.fillStyle = 'rgba(255,196,110,.28)'; g.beginPath(); g.ellipse(256, 150, 190, 90, 0, 0, 7); g.fill();
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 5; k++) { const x = 34 + k * 92, y = 250 + r * 78; g.fillStyle = '#b8b8b8'; rr(x, y + 40, 86, 8, 3); g.fillStyle = '#8c8c8c'; g.fillRect(x + 4, y + 46, 78, 4);
+      const cols = [['#d98a1e', '#f0b848'], ['#c9702a', '#e8a060'], ['#e9d9a8', '#fff2cc'], ['#8a3a1a', '#b9602e'], ['#d0584a', '#f08a78']][(k + r * 2 + i) % 5];
+      for (let n = 0; n < 9; n++) { const px = x + 8 + (n % 5) * 15 + (Math.floor(n / 5) ? 7 : 0), py = y + 38 - Math.floor(n / 5) * 13; g.fillStyle = lin(px - 6, py - 6, px + 6, py + 6, [[0, cols[1]], [1, cols[0]]]); g.beginPath(); g.arc(px, py - 6, 7, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(px - 3, py - 11, 3, 2); } }
+    g.fillStyle = 'rgba(190,220,230,.10)'; g.fillRect(20, 230, 472, 200); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(30, 236, 200, 4);
+  } else if (/TAILORS/.test(t2)) { // cloth bolts, hanging garments, sewing machine
+    g.fillStyle = '#20160f'; g.fillRect(20, 120, 472, 320);
+    for (let k = 0; k < 11; k++) { const x = 30 + k * 42, h = 100 + hash(k + i) * 24, col = ['#b23a48', '#2e5d8a', '#d9a441', '#3d7a58', '#7a4a8a', '#e8e0cc', '#a04a2a'][(k * 3 + i) % 7]; const [R, G, B] = [1, 2, 3].map(j => parseInt(col.substr(j * 2 - 1, 2), 16));
+      g.fillStyle = lin(x, 0, x + 34, 0, [[0, `rgb(${R * .5 | 0},${G * .5 | 0},${B * .5 | 0})`], [.4, col], [1, `rgb(${R * .4 | 0},${G * .4 | 0},${B * .4 | 0})`]]); g.fillRect(x, 140, 34, h); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x + 17, 140 + h, 17, 5, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(x + 17, 140, 17, 5, 0, 0, 7); g.fill(); }
+    g.strokeStyle = '#6a5a48'; g.lineWidth = 3; g.beginPath(); g.moveTo(30, 262); g.lineTo(482, 262); g.stroke();
+    for (let k = 0; k < 6; k++) { const x = 50 + k * 74, col = ['#d8d0bc', '#4a6a9a', '#a85a4a', '#e0c070'][(k + i) % 4]; g.fillStyle = col; g.beginPath(); g.moveTo(x, 264); g.lineTo(x - 18, 270); g.lineTo(x - 14, 340); g.lineTo(x + 14, 340); g.lineTo(x + 18, 270); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x - 2, 264, 4, 70); }
+    g.fillStyle = '#1a1a1c'; rr(330, 370, 90, 40, 6); g.fillStyle = '#c0c0c0'; g.fillRect(340, 355, 50, 18); g.fillStyle = '#6a6a6a'; g.fillRect(412, 340, 6, 40);
+  } else if (/MOBILE/.test(t2)) { // phone accessory wall under LED light
+    g.fillStyle = '#0e0f18'; g.fillRect(20, 120, 472, 320); g.fillStyle = lin(0, 124, 0, 160, [[0, 'rgba(120,110,255,.55)'], [1, 'rgba(120,110,255,0)']]); g.fillRect(20, 124, 472, 40);
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 15; k++) { const col = ['#d03a4a', '#2a8ad0', '#f0f0f0', '#3a3a40', '#e0a030', '#40a070'][(k * 5 + r * 3 + i) % 6]; g.fillStyle = col; rr(30 + k * 30, 160 + r * 38, 20, 32, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(34 + k * 30, 164 + r * 38, 3, 22); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(43 + k * 30, 164 + r * 38, 7, 24); }
+    g.fillStyle = 'rgba(150,200,255,.12)'; g.fillRect(20, 360, 472, 80);
+    for (let k = 0; k < 6; k++) { g.fillStyle = '#e8e8ee'; rr(34 + k * 76, 375, 30, 48, 4); g.fillStyle = `hsl(${k * 55 + i * 20},55%,${40 + k * 4}%)`; g.fillRect(37 + k * 76, 379, 24, 38); }
+  } else if (/SALON/.test(t2)) { // big mirrors, chairs, bottles
+    g.fillStyle = '#16181c'; g.fillRect(20, 120, 472, 320);
+    for (const mx of [40, 270]) { g.fillStyle = '#6a5038'; g.fillRect(mx - 6, 150, 212, 216); g.fillStyle = lin(mx, 156, mx + 200, 360, [[0, '#9cb4c0'], [.5, '#d8e4ea'], [1, '#6a7e8a']]); g.fillRect(mx, 156, 200, 204); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(mx + 30, 156); g.lineTo(mx + 80, 156); g.lineTo(mx + 20, 360); g.lineTo(mx - 10, 360); g.fill();
+      g.fillStyle = '#2a2a30'; rr(mx + 60, 330, 80, 60, 8); g.fillStyle = '#7a1a1a'; rr(mx + 66, 300, 68, 44, 8); }
+    g.fillStyle = '#5a4430'; g.fillRect(20, 150, 472, 4); for (let k = 0; k < 12; k++) { g.fillStyle = ['#2a6aa8', '#e8e8e8', '#c04a4a', '#3a8a5a'][(k + i) % 4]; rr(38 + k * 38, 120, 12, 30, 3); }
+  } else if (/CYCLE/.test(t2)) { // wheels, frames, tyres
+    g.fillStyle = '#1a1816'; g.fillRect(20, 120, 472, 320);
+    for (let k = 0; k < 6; k++) { const cx = 70 + k * 74, cy = 200; g.strokeStyle = '#101010'; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, 30, 0, 7); g.stroke(); g.strokeStyle = 'rgba(200,200,210,.7)'; g.lineWidth = 1; for (let n = 0; n < 12; n++) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(n * .52) * 27, cy + Math.sin(n * .52) * 27); g.stroke(); } g.fillStyle = '#b0b0b8'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill(); }
+    for (let k = 0; k < 5; k++) { g.fillStyle = ['#c03a2a', '#2a5aa0', '#2a2a2e', '#e0b030'][(k + i) % 4]; g.fillRect(40 + k * 90, 300, 70, 6); g.fillRect(60 + k * 90, 300, 5, 40); g.fillRect(100 + k * 90, 300, 5, 40); }
+    for (let k = 0; k < 8; k++) { g.fillStyle = '#0c0c0c'; g.beginPath(); g.ellipse(50 + k * 56, 410 - (k % 2) * 16, 24, 9, 0, 0, 7); g.fill(); g.fillStyle = '#2a2a2a'; g.beginPath(); g.ellipse(50 + k * 56, 405 - (k % 2) * 16, 14, 4, 0, 0, 7); g.fill(); }
+  } else if (/PAN|TEA/.test(t2)) { // small hatch: hanging packets, jars, kettle
+    g.fillStyle = '#1a1210'; g.fillRect(20, 120, 472, 320);
+    for (let k = 0; k < 24; k++) { g.fillStyle = ['#d94a3a', '#e8c23a', '#3a8ad0', '#46a05a', '#c05aa0'][(k * 3 + i) % 5]; rr(30 + (k % 12) * 38, 150 + Math.floor(k / 12) * 56, 26, 44, 3); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(34 + (k % 12) * 38, 160 + Math.floor(k / 12) * 56, 18, 10); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(30 + (k % 12) * 38 + 22, 150 + Math.floor(k / 12) * 56, 4, 44); }
+    for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(190,230,230,.35)'; rr(40 + k * 90, 330, 56, 70, 8); g.fillStyle = ['#d8a040', '#a8603a', '#e8e0c0', '#608a50', '#d06a50'][(k + i) % 5]; g.fillRect(46 + k * 90, 350, 44, 44); g.fillStyle = '#4a3a2a'; g.fillRect(44 + k * 90, 324, 48, 8); }
+  } else { // general store, medical hall, stationers: shelf wall (packet colours depend on the trade)
+    const med = /MEDICAL/.test(t2), stn = /STATIONERS/.test(t2);
+    g.save(); g.translate(0, 0); const palette = med ? ['#f0f0f0', '#e8f0e8', '#3a9a5a', '#2a7aa8', '#e8d8a0', '#d85a4a'] : stn ? ['#2a6aa8', '#d94a3a', '#e8c23a', '#46a05a', '#f0ece0', '#7a4a9a'] : ['#d94a3a', '#e8c23a', '#3a8ad0', '#f0ece0', '#46a05a', '#c05aa0', '#c98a3a', '#2a6a8a'];
+    g.restore(); drawShelves(g, i, palette, med);
+  }
+  // posters / calendar stuck on the wall for texture
+  for (let k = 0; k < 2; k++) { const x = 40 + hash(i * 3 + k * 7) * 380, y = 132 + k * 16; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 2, y + 2, 24, 32); g.fillStyle = ['#e8d8a8', '#d0405a', '#4a8ad0', '#f0f0e0'][(i + k * 2) % 4]; g.fillRect(x, y, 24, 32); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 4, y + 5, 16, 3); g.fillRect(x + 4, y + 12, 12, 2); g.fillRect(x + 4, y + 18, 15, 2); }
+}
+function drawShelves(g, i, palette, med) {
   // shelves: packets, tins, bottles and boxes with shading, labels and dust instead of flat colour bars
   const mute = c => { const m = /#(..)(..)(..)/.exec(c); return [1, 2, 3].map(j => Math.round(parseInt(m[j], 16) * .82 + 30)); };
   for (let r = 0; r < 4; r++) {
     const sy = 150 + r * 72; let gx = 34, k = 0;
     while (gx < 470) {
       const h0 = hash(k * 1.7 + r * 9 + i), kind = Math.floor(h0 * 5), w = 18 + Math.floor(hash(k + 3 + r * 5 + i) * 22), hh = 22 + Math.floor(hash(k + r * 7 + i * 2) * 30);
-      const [R, G, B] = mute(['#d94a3a', '#e8c23a', '#3a8ad0', '#f0ece0', '#46a05a', '#c05aa0', '#c98a3a', '#2a6a8a'][(k * 5 + r * 3 + i) % 8]);
+      const [R, G, B] = mute(palette[(k * 5 + r * 3 + i) % palette.length]);
       const x = gx, y = sy - hh;
       g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x + 3, y + 2, w, hh);                         // contact shadow on the back wall
       const lg = g.createLinearGradient(x, 0, x + w, 0); lg.addColorStop(0, `rgb(${R * .62 | 0},${G * .62 | 0},${B * .62 | 0})`); lg.addColorStop(.3, `rgb(${R},${G},${B})`); lg.addColorStop(1, `rgb(${R * .5 | 0},${G * .5 | 0},${B * .5 | 0})`);
@@ -88,6 +130,13 @@ function shopTex(i, zip) {
     }
     g.fillStyle = '#5a4430'; g.fillRect(26, sy, 460, 6); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(26, sy + 6, 460, 5);   // shelf plank + shadow underneath
   }
+}
+function shopTex(i, zip) {
+  const [en, hi, col] = zip ? ['ZIPDABBA DELIVERY HUB', 'डिलीवरी', '#e8461e'] : SHOPS[i % SHOPS.length];
+  const c = document.createElement('canvas'); c.width = 512; c.height = 440; const g = c.getContext('2d');
+  // opening with shelves
+  g.fillStyle = '#1b1411'; g.fillRect(20, 120, 472, 320);
+  drawInterior(g, i, en);
   const vg = g.createLinearGradient(0, 120, 0, 440); vg.addColorStop(0, 'rgba(10,6,4,.55)'); vg.addColorStop(.5, 'rgba(30,20,12,.18)'); vg.addColorStop(1, 'rgba(30,20,12,.38)'); g.fillStyle = vg; g.fillRect(20, 120, 472, 320);
   for (let n = 0; n < 900; n++) { g.fillStyle = `rgba(${hash(n) > .5 ? 255 : 0},${hash(n) > .5 ? 240 : 0},${hash(n) > .5 ? 220 : 0},.05)`; g.fillRect(20 + hash(n * 3.1 + i) * 472, 120 + hash(n * 5.7 + i) * 320, 2, 2); }   // film grain
   // rolled shutter box + half shutter
