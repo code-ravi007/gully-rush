@@ -30,10 +30,10 @@ const TIER = detectTier(), LOW = TIER === 'low', MED = TIER === 'med';
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(LOW ? Math.min(window.devicePixelRatio || 1, 1) * .8 : MED ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = MED ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const FOG = 0xd8bfa6;
+const FOG = 0xd9b88f;
 scene.fog = new THREE.FogExp2(FOG, LOW ? .016 : .0105);   // dust and haze
 scene.background = new THREE.Color(0xc9b9a8);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, LOW ? 190 : 420);
@@ -53,7 +53,7 @@ function loadHDRI() {
 }
 // lights: warm low sun with soft shadows + sky fill
 const hemi = new THREE.HemisphereLight(0xd8e4f0, 0xc09a80, LOW ? 1.5 : .55); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffd9a8, LOW ? 2.2 : 3.1); sun.position.set(-30, 38, 26); scene.add(sun); scene.add(sun.target);
+const sun = new THREE.DirectionalLight(0xffc88a, LOW ? 2.2 : 3.1); sun.position.set(-30, 38, 26); scene.add(sun); scene.add(sun.target);
 sun.castShadow = !LOW; sun.shadow.mapSize.set(MED ? 1024 : 2048, MED ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3;
 const sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 140; sc.updateProjectionMatrix();
 function stdMat(p) {

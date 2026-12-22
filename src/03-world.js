@@ -7,7 +7,7 @@ const WORLD = { R: 96 };
 const world = new THREE.Group(); scene.add(world);
 function addColl(x0, x1, z0, z1) { COLL.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }); }
 const RW = 10, SW = 3.2, CROSS = 8;           // main road width, sidewalk width, cross road width
-const asphalt = photoMat('asphalt_02', 5, { tint: 0xf0e2d0 }), paving = photoMat('concrete_pavement_02', 3, { tint: 0xe8ddd0 }), dirtM = photoMat('dirt', 4, { tint: 0xe6c9a4 });
+const asphalt = photoMat('asphalt_02', 5, { tint: 0xdccaa8 }), paving = photoMat('concrete_pavement_02', 3, { tint: 0xe8ddd0 }), dirtM = photoMat('dirt', 4, { tint: 0xe6c9a4 });
 const plasterM = ['grey_plaster_02', 'damaged_plaster', 'clay_plaster', 'blue_plaster_weathered', 'concrete_wall_007', 'brick_wall_005'].map(n => photoMat(n, 3));
 const WALLTINT = [0xf1d9b8, 0xe9b9a0, 0xc8d6c4, 0xf4e6a8, 0xd6c0e0, 0xf0c27a, 0xbfd9e6, 0xe7a9a0, 0xffffff, 0xe2cfb0];
 function plane(w, d, mat, x, z, y, rep) {
@@ -354,6 +354,31 @@ function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.
     const m = mats[n++ % mats.length], hh = 2.8 + hash(z) * 1.2, w = 1.05, y = 2.9 + hash(z * 2) * 1.6;
     const b = M(new THREE.BoxGeometry(w, hh, .12), m, sd * (sideX - w / 2), y + hh / 2, z, world); b.castShadow = false;
   }
+})();
+// overhead clutter like the real bazaar: street-side billboards, tarps and awnings hung from the facades, dusty kerbs
+(function clutter() {
+  const sideX = RW / 2 + SW + .2;
+  // dusty strips along both kerbs and drifts across the lane
+  const dm = photoMat('dirt', 3, { tint: 0xeadcc0 }); const dmat = dm.clone(); dmat.transparent = true; dmat.opacity = .22; dmat.depthWrite = false; dmat.polygonOffset = true; dmat.polygonOffsetFactor = -3; dmat.polygonOffsetUnits = -3;
+  for (const sd of [-1, 1]) { const m = new THREE.Mesh(metreUV(new THREE.PlaneGeometry(1.4, WORLD.R * 2).rotateX(-Math.PI / 2), 3), dmat); m.position.set(sd * (RW / 2 - .85), .006, 0); m.receiveShadow = true; world.add(m); }
+  for (let z = -78; z <= 78; z += 11) { const h = hash(z * .77); const m = new THREE.Mesh(metreUV(new THREE.PlaneGeometry(2 + h * 2.5, 1.2 + h * 1.6).rotateX(-Math.PI / 2), 3, h, h * 2), dmat); m.position.set((hash(z * 1.3) - .5) * 7, .007, z); m.rotation.y = h * 3; world.add(m); }
+  // billboards (an ad on a frame above the shop line), two faces
+  const ads = [['SUNRISE SWEETS', 'Fresh mithai daily', '#c8362c', '#ffe9a8'], ['CITY BANK', 'Open an account today', '#1f5f8a', '#ffffff'], ['GLOW SOAP', 'Pure. Fresh. Bright.', '#e0b030', '#7a1a14'], ['TASTY MASALA', 'Swad ghar ghar ka', '#2e8a5a', '#fff2c8']];
+  const adMats = ads.map((a, k) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = a[2]; g.fillRect(0, 0, 512, 256);
+    const gr = g.createLinearGradient(0, 0, 512, 256); gr.addColorStop(0, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    g.fillStyle = a[3]; g.textAlign = 'center'; g.font = 'bold 54px Arial'; g.fillText(a[0], 256, 110, 480); g.font = '28px Arial'; g.fillText(a[1], 256, 160, 480); g.beginPath(); g.arc(90 + k * 90, 215, 22, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 10; g.strokeRect(5, 5, 502, 246); for (let n = 0; n < 1500; n++) { g.fillStyle = `rgba(${hash(n + k) > .5 ? 255 : 0},${hash(n + k) > .5 ? 235 : 0},${hash(n + k) > .5 ? 200 : 0},.06)`; g.fillRect(hash(n * 3.1 + k) * 512, hash(n * 5.7 + k) * 256, 2, 2); }
+    g.fillStyle = 'rgba(70,50,30,.28)'; g.fillRect(0, 0, 512, 30);   // grime
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return stdMat({ map: t, roughness: .8, side: THREE.DoubleSide }); });
+  const frame = T(0x3a3a3c, { r: .7 }); let n = 0;
+  for (const sd of [-1, 1]) for (const z of [-58, -22, 30, 66]) { if (hash(z * 1.9 + sd * 4.4) < .2) continue; const m = adMats[n++ % adMats.length];
+    const b = M(new THREE.BoxGeometry(6, 3, .2), m, sd * (sideX - 3.2), 10.5, z + sd * 2, world); b.castShadow = false;
+    for (const px of [-2.6, 2.6]) box(frame, .12, 2.2, .12, sd * (sideX - 3.2) + px, 8.4, z + sd * 2, world); }
+  // tarps and awnings pitched from the facades over the pavement and into the lane
+  const cols = [0xd9702a, 0x2f6fb0, 0xb8372c, 0xe0b030, 0x2e8a5a, 0xf0e6d0, 0x7a3a8a];
+  for (const sd of [-1, 1]) for (let z = -76; z <= 76; z += 9.5 + hash(z * 2.3 + sd) * 5) { if (Math.abs(z) < 8 || hash(z * 1.1 + sd * 2) < .3) continue; const w = 3.2 + hash(z) * 2.2, d = 2.4 + hash(z * 2.2) * 2.2, c = cols[Math.floor(hash(z * 3.1 + sd) * cols.length)];
+    const tp = new THREE.Mesh(metreUV(new THREE.PlaneGeometry(w, d, 4, 3).rotateX(-Math.PI / 2), 1.2), stdMat({ color: c, roughness: .9, side: THREE.DoubleSide })); const pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, pa.getY(i) + Math.sin(pa.getX(i) * 2.4 + z) * .06);
+    tp.geometry.computeVertexNormals(); tp.position.set(sd * (sideX - d / 2 + .1), 3.6 + hash(z * 4) * .7, z); tp.rotation.z = sd * -.16; tp.rotation.y = Math.PI / 2; tp.castShadow = false; world.add(tp); }
 })();
 function bakeWorld() {
   world.updateMatrixWorld(true); const buckets = new Map(), lineSeg = []; const CELL = 56;
