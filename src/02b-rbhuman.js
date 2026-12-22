@@ -17,6 +17,16 @@ RB.load = function () {
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
   }));
   for (const n of RB.animals) jobs.push(pgl(n + '.glb').then(async g => { const t = await ptex(n + '_color.jpg', 1); const m = LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .85, metalness: 0 }); g.mat = m; RB.av[n] = g; }));
+  // Blender-made chai stall (baked AO texture, Meshopt-compressed geometry); optional, falls back to the procedural stall
+  if (!/[?&]oldstall/.test(location.search)) { const mg = new GLTFLoader(); mg.setMeshoptDecoder(MeshoptDecoder); RB.chai = { mats: [] };
+    jobs.push(new Promise((res, rej) => mg.load(ASSET + 'chai_stall.glb', res, undefined, rej)).then(async g => {
+      let geo = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !geo) { geo = o.geometry; geo._mw = o.matrixWorld.clone(); } }); // meshopt quantization keeps the dequantize scale on the node
+      for (let i = 0; i < 4; i++) { const t = await new Promise((res, rej) => tl.load(ASSET + (LOW || MED ? 'lo/' : '') + 'chai_tarp' + i + '.jpg', res, undefined, rej)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4;
+        RB.chai.mats.push(LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .8, metalness: 0 })); }
+      for (const k of Object.keys(geo.attributes)) { const a = geo.attributes[k], f = new Float32Array(a.count * a.itemSize); // un-quantize / de-interleave so the world baker can merge it
+        for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = [a.getX, a.getY, a.getZ, a.getW][j].call(a, i);
+        geo.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); }
+      geo.applyMatrix4(geo._mw); RB.chai.geo = geo; }).catch(e => { console.warn('chai load failed', e); RB.chai = null; })); }
   return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
 };
 RB.blob = function () { if (RB._b) return RB._b; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (RB._b = new THREE.CanvasTexture(c)); };
