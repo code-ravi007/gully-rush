@@ -23,65 +23,49 @@ const S = {
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const FOG = 0xffd9bd;
-scene.fog = new THREE.Fog(FOG, 55, 175);
+const FOG = 0xf0cfb4;
+scene.fog = new THREE.Fog(FOG, 45, 170);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 260);
 
-// sky gradient
+// sky: gradient dome used as background and as the image-based light (PMREM)
 (function () {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#4fb8f0'); gr.addColorStop(.45, '#9fdcf6'); gr.addColorStop(.72, '#ffe9cf'); gr.addColorStop(1, '#ffd9bd');
+  gr.addColorStop(0, '#3f86c9'); gr.addColorStop(.42, '#8fc0e2'); gr.addColorStop(.7, '#f3dcc0'); gr.addColorStop(1, '#f0cfb4');
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+  const env = new THREE.Scene();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide })); env.add(dome);
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 11, 7) })); sunDisc.position.set(-25, 30, 25); env.add(sunDisc);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .02).texture; scene.environmentIntensity = .75;
 })();
 
-// lights
-const hemi = new THREE.HemisphereLight(0xdff2ff, 0xff9c86, 2.1); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0d0, 2.4); sun.position.set(-6, 14, 8); scene.add(sun); scene.add(sun.target);
+// lights: warm low sun with soft shadows + sky fill
+const hemi = new THREE.HemisphereLight(0xcfe3f5, 0xd9a58e, .75); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe2b8, 3.3); sun.position.set(-9, 19, 14); scene.add(sun); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; sun.shadow.radius = 3;
+const sc = sun.shadow.camera; sc.left = -20; sc.right = 20; sc.top = 40; sc.bottom = -34; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
 
-// toon materials
-const gradMap = (() => {
-  const d = new Uint8Array([105, 105, 105, 255, 185, 185, 185, 255, 255, 255, 255, 255]);
-  const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
-})();
+// PBR materials (kept the T() name so the world code stays the same)
+const gradMap = null;
 const matCache = {};
 function T(color, o) {
-  o = o || {}; const key = color + '|' + (o.rim ? 1 : 0) + '|' + (o.em || 0);
+  o = o || {}; const key = color + '|' + (o.r === undefined ? '' : o.r) + '|' + (o.m || 0) + '|' + (o.em || 0);
   if (matCache[key]) return matCache[key];
-  const m = new THREE.MeshToonMaterial({ color, gradientMap: gradMap });
-  if (o.em) { m.emissive = new THREE.Color(o.em); }
-  if (o.rim) {
-    m.onBeforeCompile = sh => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-         float rimF = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.6);
-         totalEmissiveRadiance += vec3(1.0, 0.72, 0.5) * rimF * 0.6;`);
-    };
-    m.customProgramCacheKey = () => 'rim';
-  }
+  const m = new THREE.MeshStandardMaterial({ color, roughness: o.r === undefined ? .78 : o.r, metalness: o.m || 0 });
+  if (o.em) { m.emissive = new THREE.Color(o.em); m.emissiveIntensity = 1.4; }
   return (matCache[key] = m);
 }
-const olCache = {};
-function olMat(t) {
-  if (olCache[t]) return olCache[t];
-  const m = new THREE.MeshBasicMaterial({ color: 0x2b1647, side: THREE.BackSide });
-  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${t.toFixed(4)};`); };
-  m.customProgramCacheKey = () => 'ol' + t;
-  return (olCache[t] = m);
-}
-const boxOlMat = new THREE.MeshBasicMaterial({ color: 0x2b1647, side: THREE.BackSide });
-function outline(mesh, t) { const o = new THREE.Mesh(mesh.geometry, olMat(t || 0.03)); o.userData.ol = 1; mesh.add(o); return mesh; }
-function outlineBox(mesh, t) {
-  const p = mesh.geometry.parameters; const o = new THREE.Mesh(mesh.geometry, boxOlMat);
-  o.scale.set(1 + 2 * t / p.width, 1 + 2 * t / p.height, 1 + 2 * t / p.depth); mesh.add(o); return mesh;
-}
+function outline(mesh) { return mesh; }
+function outlineBox(mesh) { return mesh; }
 const G_SPH = new THREE.SphereGeometry(1, 20, 14);
 const G_BOX = new THREE.BoxGeometry(1, 1, 1);
 const G_CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 const G_CONE = new THREE.ConeGeometry(1, 1, 12);
-function M(geo, mat, x, y, z, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(m); return m; }
+function M(geo, mat, x, y, z, parent) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; m.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(m); return m; }
 function sph(mat, sx, sy, sz, x, y, z, parent, ol) { const m = M(G_SPH, mat, x, y, z, parent); m.scale.set(sx, sy, sz); if (ol) outline(m, ol); return m; }
-function box(mat, w, h, d, x, y, z, parent, ol) { const m = M(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent); if (ol) outlineBox(m, ol); return m; }
+function box(mat, w, h, d, x, y, z, parent, ol) { const m = M(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent); return m; }
 function grp(x, y, z, parent) { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(g); return g; }

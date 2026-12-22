@@ -57,7 +57,7 @@ function resetRun() {
   for (const o of obs) freeOb(o); obs.length = 0; for (const c of coins) c.alive = false;
   Object.assign(G, { t: 0, speed: 15, dist: 0, coins: 0, bonus: 0, nextRowZ: -48, safe: 1, nextSafe: 1, rows: 0, deadT: 0, over: false, shake: 0 });
   Object.assign(P, { lane: 1, x: 0, y: 0, vy: 0, vx: 0, z: 0, windup: 0, slideT: 0, rollT: 0, rollOnLand: false, dead: false, buf: null, turnTo: 0 });
-  A.s = 0; A.sv = 0; _seed = 12345 + ((Math.random() * 1e6) | 0); lastScore = -1;
+  _seed = 12345 + ((Math.random() * 1e6) | 0); lastScore = -1;
 }
 function startRun() {
   audioInit(); resetRun(); G.state = 'play'; G.speed = 15; $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.remove('hidden'); hud(); SFX.ui();
@@ -124,7 +124,7 @@ function act(a) {
     for (const o of obs) if (o.type === 'train' && o.lane === P.lane) { const d = P.z - o.z0; if (d > 0 && d < 5.5 && !o.nm) { o.nm = true; nearMiss('CLOSE CALL!'); break; } }
     P.lane = nl;
   } else if (a === 'jump') {
-    if (ground) { P.windup = .06; P.slideT = 0; P.rollT = 0; } else P.buf = 'jump', P.bufT = .15;
+    if (ground) { P.windup = .09; P.slideT = 0; P.rollT = 0; } else P.buf = 'jump', P.bufT = .15;
   } else if (a === 'down') {
     if (!ground) { P.vy = Math.min(P.vy, -26); P.rollOnLand = true; } else { P.slideT = .65; P.rollT = 0; SFX.slide(); emit(5, P.x, .1, P.z + .3, { speed: 2, up: 1.5, life: .4, size: .14, col: 0xffe3cf }); }
   }
@@ -145,8 +145,8 @@ function playerStep(dt) {
   if (P.bufT > 0) P.bufT -= dt;
   if (P.slideT > 0) { P.slideT -= dt; if (P.y > 0) P.slideT = 0; }
   if (P.rollT > 0) P.rollT -= dt;
-  const tx = laneX(P.lane), nx = damp(P.x, tx, 17, dt); P.vx = (nx - P.x) / Math.max(dt, 1e-4); P.x = nx;
-  P.turnTo = damp(P.turnTo, clamp(P.vx * -.022, -.5, .5), 18, dt);
+  const tx = laneX(P.lane), w = 19; P.vx += ((tx - P.x) * w * w - 2 * w * P.vx) * dt; P.x += P.vx * dt;
+  P.turnTo = damp(P.turnTo, clamp(P.vx * -.02, -.45, .45), 10, dt);
 }
 function hitbox() { return P.slideT > 0 || P.rollT > 0 ? .7 : 1.45; }
 function collide() {
@@ -180,20 +180,23 @@ function update(dt) {
   const px = P.x, ph = P.y;
   const asp = camera.aspect, fovV = clamp(2 * Math.atan(.74 / asp) * 180 / Math.PI, 56, 86);
   const sk = G.shake * .35;
-  const cx = lerp(px * .5 + 1.9, px * .55, G.camK), cy = lerp(1.7, 4.7 + ph * .3, G.camK), cz = lerp(P.z - 4.3, P.z + 8.6 + (fovV > 70 ? 2 : 0), G.camK);
-  camera.position.set(cx + (Math.random() - .5) * sk, cy + (Math.random() - .5) * sk, cz);
-  camera.lookAt(lerp(0, px * .4, G.camK), lerp(1.2, 1.2 + ph * .35, G.camK), lerp(P.z, P.z - 11, G.camK));
+  const cx = lerp(px * .5 + 1.2, px * .6, G.camK), cy = lerp(1.6, 3.2 + ph * .3, G.camK), cz = lerp(P.z - 3.4, P.z + 5.4 + (fovV > 70 ? 1.8 : 0), G.camK);
+  if (!G.cam) G.cam = { x: cx, y: cy, lx: 0, ly: 1.2, roll: 0 };
+  const C = G.cam; C.x = damp(C.x, cx, 6.5, dt); C.y = damp(C.y, cy, 5, dt);
+  C.lx = damp(C.lx, lerp(0, px * .4, G.camK), 7, dt); C.ly = damp(C.ly, lerp(1.2, 1.3 + ph * .3, G.camK), 5, dt);
+  camera.position.set(C.x + (Math.random() - .5) * sk, C.y + (Math.random() - .5) * sk, cz);
+  camera.lookAt(C.lx, C.ly, lerp(P.z, P.z - 9, G.camK));
+  C.roll = damp(C.roll, S.reduce ? 0 : clamp(P.vx * .0035, -.07, .07), 6, dt); camera.rotateZ(C.roll);
   const speedFov = S.reduce ? 0 : clamp((G.speed - 15) / 16, 0, 1) * 5 + G.fovKick * 5;
   camera.fov = fovV + speedFov; camera.updateProjectionMatrix();
-  sun.position.set(P.x - 6, 14, P.z + 8); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
+  sun.position.set(P.x - 9, 19, P.z - 6 + 14); sun.target.position.set(P.x, 0, P.z - 6); sun.target.updateMatrixWorld();
   // character
   gj.root.position.set(P.x, P.y, P.z);
   let mode = 'idle';
   if (G.state === 'play') mode = P.rollT > 0 ? 'roll' : P.slideT > 0 ? 'slide' : P.y > .02 ? 'air' : P.windup > 0 ? 'windup' : 'run';
   else if (G.state === 'dead') mode = 'dead'; else if (G.state === 'paused') mode = 'run';
-  if (G.state === 'menu') { gj.root.rotation.y = 0; }
   animateGajju(G.state === 'paused' ? 0 : dt, mode, P, G.speed);
-  if (G.state === 'menu') gj.root.rotation.y = Math.PI * .88 + Math.sin(G.t * .8) * .15;
+  if (G.state === 'menu') gj.root.rotation.y = Math.PI * .86 + Math.sin(G.t * .7) * .12;
   updateWorld(P.z, G.t);
   updateCoins(G.t, P.z, G.state === 'play' ? (c => {
     if (Math.abs(c.x - P.x) < 1.0 && Math.abs(c.z - P.z) < 1.0 && c.y > P.y - .5 && c.y < P.y + hitbox() + .4) {
@@ -231,7 +234,7 @@ function settings(fromPause) {
 }
 function howto() { modal(`<h2>How to play</h2><ul><li><b>Left / Right</b> (A, D or swipe): change lane.</li><li><b>Up / Space</b> (swipe up): jump over crates.</li><li><b>Down</b> (swipe down): slide under beams. In the air it drops you into a roll.</li><li>Trains block a lane: go around them. Grab coins. Dodge late for <b>close call</b> bonuses. The street gets faster the longer you run.</li><li>Press <b>P</b> to pause, <b>M</b> to mute.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`); $('hBack').onclick = closeModal; }
 function credits() {
-  modal(`<h2>Credits</h2><p><b>Gajju Gully Rush</b> is an original game. Gajju, Sharmaji's mohalla, every character, street, train and building in it are fictional and made for this game. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
+  modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, Sharmaji's mohalla, every character, street, train and building in it are fictional and made for this game. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
   <p>All 3D art is generated by code at run time. Music and sound effects are synthesised in your browser. No fonts or images are loaded from outside.</p>
   <p><b>Library:</b> three.js r160, MIT licence.</p><pre>The MIT License
 

@@ -1,6 +1,6 @@
 /* World: street, buildings, bunting, props, trains, barriers, coins, particles. */
 const SLOT = 14, ROAD_W = 9.8;
-const PAL = [['#ff9a8b', '#fff0e0', '#5b3a7a'], ['#ffd166', '#fff5d6', '#2f6f8f'], ['#7fd6c9', '#f2fff9', '#a8456b'], ['#f78fb3', '#fff0f5', '#3b4a8f'], ['#b9a2f2', '#f4efff', '#c2562f'], ['#ffb27a', '#fff1e4', '#2b6f6a'], ['#8fd0ff', '#eef9ff', '#b8465f']];
+const PAL = [['#d98f7e', '#f3e4d2', '#3a2c3a'], ['#e3bc6f', '#f6ecd2', '#2d4a5c'], ['#8fbfb0', '#eef5ee', '#5a3040'], ['#d58aa0', '#f5e6ea', '#33406a'], ['#a99bcf', '#eeeaf5', '#5a3a30'], ['#e4a273', '#f6e8da', '#2d4f4c'], ['#86b3d4', '#e9f1f6', '#5a3040']];
 function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function facadeTex(p) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -13,9 +13,23 @@ function facadeTex(p) {
   g.fillStyle = p[1]; g.fillRect(62, 24, 4, 86);
   g.fillStyle = '#3a1d63'; g.fillRect(18, 108, 92, 5);
   for (let x = 20; x < 110; x += 12) g.fillRect(x, 108, 3, 10);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  // weathering: rain streaks under the sill, plaster speckle, damp patches
+  for (let i = 0; i < 7; i++) { const x = 30 + hash(i + p[0].length) * 70; const gr = g.createLinearGradient(0, 112, 0, 128); gr.addColorStop(0, 'rgba(40,25,30,.22)'); gr.addColorStop(1, 'rgba(40,25,30,0)'); g.fillStyle = gr; g.fillRect(x, 112, 2 + hash(i) * 4, 16); }
+  const gl = g.createLinearGradient(0, 20, 0, 110); gl.addColorStop(0, 'rgba(255,255,255,.18)'); gl.addColorStop(.5, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = gl; g.beginPath(); g.moveTo(34, 106); g.lineTo(34, 52); g.arc(64, 52, 30, Math.PI, 0); g.lineTo(94, 106); g.closePath(); g.fill();
+  for (let i = 0; i < 260; i++) { g.fillStyle = hash(i * 1.3) > .5 ? 'rgba(255,255,255,.06)' : 'rgba(60,30,30,.07)'; g.fillRect(hash(i) * 128, hash(i + 500) * 128, 1 + hash(i + 9) * 3, 1 + hash(i + 19) * 3); }
+  g.fillStyle = 'rgba(70,40,40,.08)'; g.fillRect(0, 0, 128, 14);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
-const bMats = PAL.map(p => new THREE.MeshToonMaterial({ map: facadeTex(p), gradientMap: gradMap }));
+function trainTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 256);
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.6, 'rgba(60,40,30,.0)'); gr.addColorStop(1, 'rgba(60,40,30,.38)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  g.fillStyle = 'rgba(0,0,0,.28)'; for (let i = 0; i <= 5; i++) g.fillRect(i * 51.2 - 1, 0, 2, 256);
+  g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 150, 64, 2); g.fillRect(0, 50, 64, 2);
+  for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(30,20,20,.06)'; g.fillRect(hash(i) * 64, hash(i + 40) * 256, 1 + hash(i + 3) * 2, 3 + hash(i + 8) * 18); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const bMats = PAL.map(p => new THREE.MeshStandardMaterial({ map: facadeTex(p), roughness: .92, metalness: 0 }));
 const bGeos = [3, 4, 5, 6, 7].map(fl => {
   const w = 8, h = fl * 3.2, d = SLOT - .3, g = new THREE.BoxGeometry(w, h, d);
   const uv = g.attributes.uv, nrm = g.attributes.normal;
@@ -31,26 +45,28 @@ const roofMat = T(0xc86a5c), trimMat = T(0xfff0e0);
 // street texture
 function streetTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'); const pxu = 512 / ROAD_W;
-  g.fillStyle = '#eba08f'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#c98e80'; g.fillRect(0, 0, 512, 512);
   g.fillStyle = 'rgba(160,70,80,.10)';
   for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(hash(i) * 512, hash(i + 90) * 512, 20 + hash(i + 7) * 40, 10 + hash(i + 3) * 20, 0, 0, 7); g.fill(); }
+  for (let i = 0; i < 220; i++) { g.fillStyle = hash(i * 2.1) > .5 ? 'rgba(255,230,210,.10)' : 'rgba(70,30,40,.12)'; g.fillRect(hash(i) * 512, hash(i + 77) * 512, 1 + hash(i + 5) * 4, 1 + hash(i + 6) * 3); }
+  for (let i = 0; i < 14; i++) { g.strokeStyle = 'rgba(70,30,40,.22)'; g.lineWidth = 1.2; g.beginPath(); let x = hash(i * 3) * 512, y = hash(i * 3 + 1) * 512; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (hash(i * 9 + k) - .5) * 40; y += hash(i * 5 + k) * 30; g.lineTo(x, y); } g.stroke(); }
   for (const l of [-1, 0, 1]) {
     const cx = 256 + l * LANE_W * pxu;
-    g.fillStyle = 'rgba(120,50,70,.14)'; g.fillRect(cx - 1.55 * pxu, 0, 3.1 * pxu, 512);
+    g.fillStyle = 'rgba(90,40,50,.10)'; g.fillRect(cx - 1.55 * pxu, 0, 3.1 * pxu, 512);
     // sleepers
     for (let y = 0; y < 512; y += 64) {
-      g.fillStyle = '#8f4a56'; g.fillRect(cx - 1.25 * pxu, y + 10, 2.5 * pxu, 18);
-      g.fillStyle = '#b9626b'; g.fillRect(cx - 1.25 * pxu, y + 10, 2.5 * pxu, 6);
+      g.fillStyle = '#9d6459'; g.fillRect(cx - 1.25 * pxu, y + 10, 2.5 * pxu, 16);
+      g.fillStyle = '#a96d62'; g.fillRect(cx - 1.25 * pxu, y + 10, 2.5 * pxu, 6);
     }
-    for (const r of [-.72, .72]) { g.fillStyle = '#3a2547'; g.fillRect(cx + r * pxu - 6, 0, 12, 512); g.fillStyle = '#d7d3e0'; g.fillRect(cx + r * pxu - 3, 0, 6, 512); }
+    for (const r of [-.72, .72]) { g.fillStyle = '#2a2028'; g.fillRect(cx + r * pxu - 6, 0, 12, 512); g.fillStyle = '#9d9aa6'; g.fillRect(cx + r * pxu - 3, 0, 6, 512); }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 200), new THREE.MeshToonMaterial({ map: streetTex(), gradientMap: gradMap }));
-ground.rotation.x = -Math.PI / 2; ground.material.map.repeat.set(1, 200 / 8); scene.add(ground);
-const walk = [-1, 1].map(s => { const m = M(new THREE.PlaneGeometry(4, 200), T(0xe88a78), s * (ROAD_W / 2 + 2), -.005, 0, scene); m.rotation.x = -Math.PI / 2; return m; });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 200), new THREE.MeshStandardMaterial({ map: streetTex(), roughness: .88 }));
+ground.receiveShadow = true; ground.rotation.x = -Math.PI / 2; ground.material.map.repeat.set(1, 200 / 8); scene.add(ground);
+const walk = [-1, 1].map(s => { const m = M(new THREE.PlaneGeometry(4, 200), T(0xc98270, { r: .95 }), s * (ROAD_W / 2 + 2), -.005, 0, scene); m.rotation.x = -Math.PI / 2; return m; });
 const kerb = [-1, 1].map(s => box(T(0xffe3cf), .3, .3, 200, s * (ROAD_W / 2 + .1), .1, 0, scene));
-const far = M(new THREE.PlaneGeometry(200, 200), T(0xc67268), 0, -.02, 0, scene); far.rotation.x = -Math.PI / 2;
+const far = M(new THREE.PlaneGeometry(200, 200), T(0x9c6a60, { r: 1 }), 0, -.02, 0, scene); far.rotation.x = -Math.PI / 2;
 
 // glow at end of street
 const glow = (() => {
@@ -64,13 +80,13 @@ const glow = (() => {
 
 // building slots
 const SLOT_POOL = 16, slots = [];
-const AWN = [0xff4d6d, 0xffc233, 0x2fc4b2, 0x7a5cff, 0xff8a3d];
-const POWDER = [0xff2f92, 0xff8a00, 0x19c6b0, 0x8a4dff, 0xffd400, 0x3aa0ff];
+const AWN = [0xc8405a, 0xd9a52e, 0x2a9d8f, 0x6a52c8, 0xd9742e];
+const POWDER = [0xd62a82, 0xe6820a, 0x16a898, 0x7a45d6, 0xe8c200, 0x3a8fe0];
 for (let i = 0; i < SLOT_POOL; i++) {
   const sl = { idx: null, sides: [] };
   for (const s of [-1, 1]) {
     const g = grp(0, 0, 0, scene);
-    const b = new THREE.Mesh(bGeos[0], bMats[0]); b.position.x = s * (ROAD_W / 2 + 2.6 + 4); g.add(b);
+    const b = new THREE.Mesh(bGeos[0], bMats[0]); b.castShadow = b.receiveShadow = true; b.position.x = s * (ROAD_W / 2 + 2.6 + 4); g.add(b);
     const roof = box(roofMat, 8.4, .5, SLOT - .1, b.position.x, 0, 0, g); const tr = box(trimMat, 8.6, .35, SLOT - .05, b.position.x, 0, 0, g);
     const awn = box(T(0xff4d6d), 2.6, .16, 3.4, s * (ROAD_W / 2 + 1.3), 3.3, 0, g, .03); awn.rotation.z = -s * .22;
     const stall = grp(s * (ROAD_W / 2 + 1.7), 0, 0, g);
@@ -99,7 +115,7 @@ function setupSlot(sl, idx) {
   }
 }
 // bunting
-const FLAGC = [0xff4d9d, 0x19d3c0, 0xffd23f, 0xff8a3d, 0x8a5cff, 0x5cc8ff];
+const FLAGC = [0xd9487f, 0x1fa99b, 0xe6b83a, 0xe07a35, 0x7a58d6, 0x4aa6d6];
 function makeBunting() {
   const n = 18, pos = [], col = [], span = ROAD_W + 5.2;
   const sag = x => 3.0 * (1 - Math.pow(x / (span / 2), 2));
@@ -129,15 +145,15 @@ function updateWorld(pz, t) {
 }
 
 // ---------------- Obstacles ----------------
-const TRAIN_COL = [0xf58a3d, 0x2fb5a8, 0xf6c445, 0xe5648a, 0x7a8cff];
+const TRAIN_COL = [0xe27b35, 0x2b9a8f, 0xe0b23a, 0xc95577, 0x6677d0];
 const TRAIN_L = 14;
 function makeTrain() {
   const g = new THREE.Group(), body = T(0xf58a3d);
-  const bm = box(new THREE.MeshToonMaterial({ color: 0xf58a3d, gradientMap: gradMap }), 2.2, 2.6, TRAIN_L, 0, 2.1, -TRAIN_L / 2, g, .06); g.userData.body = bm;
-  box(T(0x35324a), 2.0, .55, TRAIN_L - .8, 0, .62, -TRAIN_L / 2, g, .04);
+  const bm = box(new THREE.MeshStandardMaterial({ color: 0xf58a3d, roughness: .45, metalness: .35, map: trainTex() }), 2.2, 2.6, TRAIN_L, 0, 2.1, -TRAIN_L / 2, g, .06); g.userData.body = bm;
+  box(T(0x2a2832, { r: .6, m: .4 }), 2.0, .55, TRAIN_L - .8, 0, .62, -TRAIN_L / 2, g, .04);
   const roof = box(T(0x9a96a8), 2.0, .22, TRAIN_L, 0, 3.5, -TRAIN_L / 2, g, .05);
   for (let k = 0; k < 4; k++) box(T(0x77738a), .8, .22, 1.4, 0, 3.72, -2.2 - k * 3.2, g, .03);
-  const win = T(0x24365e), shine = T(0xbfe7ff);
+  const win = T(0x1b2740, { r: .15, m: .6 }), shine = T(0xbfd9ee, { r: .1, m: .2 });
   for (const s of [-1, 1]) for (let k = 0; k < 5; k++) { box(win, .06, .85, 1.7, s * 1.11, 2.55, -1.6 - k * 2.6, g); box(shine, .07, .12, 1.5, s * 1.115, 2.85, -1.6 - k * 2.6, g); }
   // front
   box(win, 1.55, .95, .08, 0, 2.7, .02, g, .02); box(shine, 1.4, .12, .09, 0, 3.0, .03, g);
@@ -182,9 +198,9 @@ function freeOb(o) { o.active = false; o.mesh.visible = false; }
 // ---------------- Coins (instanced) ----------------
 const COIN_MAX = 180;
 const coinGeo = new THREE.CylinderGeometry(.46, .46, .1, 22); coinGeo.rotateX(Math.PI / 2);
-const coinMat = new THREE.MeshToonMaterial({ color: 0xffc928, emissive: 0x6a3d00, gradientMap: gradMap });
+const coinMat = new THREE.MeshStandardMaterial({ color: 0xf3b73a, metalness: 1, roughness: .28, emissive: 0x3a2200 });
 const rimGeo = new THREE.TorusGeometry(.43, .06, 8, 22);
-const rimMat = new THREE.MeshToonMaterial({ color: 0xff9d00, emissive: 0x4a2400, gradientMap: gradMap });
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xe39a1a, metalness: 1, roughness: .35, emissive: 0x2a1400 });
 const starShape = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .1 : .24, a = i * Math.PI / 5 + Math.PI / 2; (i ? s.lineTo : s.moveTo).call(s, Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return s; })();
 const starGeo = new THREE.ShapeGeometry(starShape);
 const iCoin = new THREE.InstancedMesh(coinGeo, coinMat, COIN_MAX), iRim = new THREE.InstancedMesh(rimGeo, rimMat, COIN_MAX);
