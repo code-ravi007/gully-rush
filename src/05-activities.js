@@ -161,7 +161,14 @@ function swapChai() { // replace the procedural stalls with the Blender-made cha
   for (const s of STALLS) { world.remove(s.g);
     for (const [geo, mat] of [[RB.chai.body.geo, RB.chai.body.mat], [RB.chai.tarp.geo, RB.chai.tarp.mats[Math.max(0, tp.indexOf(s.tarp))]]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0, s.z); m.rotation.y = s.rot; world.add(m); } }
 }
+function swapAutos() { // swap the code-built three-wheelers for the Blender-modelled auto-rickshaw
+  if (!window.AUTOS || !RB.veh) return;
+  for (const a of AUTOS) { const v = RB.veh[a.col === 0xf2c230 ? 'yellow' : 'green'] || RB.veh.yellow; if (!v) continue; world.remove(a.g);
+    const b = new THREE.Mesh(v.body, v.bodyMat); b.castShadow = b.receiveShadow = true; const gl = new THREE.Mesh(v.glass, v.glassMat);
+    for (const m of [b, gl]) { m.position.set(a.x, 0, a.z); m.rotation.y = a.rot; world.add(m); } }
+}
 function swapPeople() {
+  try { swapAutos(); } catch (e) { console.warn('swapAutos', e); }
   try { swapChai(); } catch (e) { console.warn('swapChai', e); } // replace the procedural placeholders with the Rocketbox people once they are loaded
   if (!RB.ok) { COWS.forEach(q => cow(q[0], q[1], q[2])); return; }
   const was = hero.root; scene.remove(was); hero = new RBHuman('gudu'); scene.add(hero.root); hero.root.visible = was.visible;

@@ -257,7 +257,7 @@ function wire(a, b, y, sag, n) {
 })();
 
 function autoRick(x, z, rot, col) {
-  const g = grp(x, 0, z, world); g.rotation.y = rot;
+  const g = grp(x, 0, z, world); g.rotation.y = rot; (window.AUTOS = window.AUTOS || []).push({ g, x, z, rot, col });
   const body = T(col, { r: .42, m: .1 }), blk = T(0x18171a, { r: .7 }), hood = T(0x2c2a26, { r: .9 }), glass = T(0x9db4bd, { r: .08, m: .4 }), seat = T(0x6a2a24, { r: .8 }), chrome = T(0xb8bcc2, { r: .25, m: .8 });
   box(blk, 1.1, .16, 2.3, 0, .36, -.05, g);                                   // chassis
   box(body, 1.28, .5, 1.05, 0, .72, .62, g);                                  // rear body
