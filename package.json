@@ -1,0 +1,9 @@
+{
+  "name": "gully-rush",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gully Rush: open-world game set in a fictional Indian neighbourhood (three.js), wrapped as an Android app with Capacitor.",
+  "scripts": { "build": "python3 build.py", "sync": "python3 build.py && npx cap sync android" },
+  "dependencies": { "@capacitor/android": "^6.1.2", "@capacitor/core": "^6.1.2" },
+  "devDependencies": { "@capacitor/cli": "^6.1.2" }
+}

@@ -189,14 +189,19 @@ function wire(a, b, y, sag, n) {
 
 function autoRick(x, z, rot, col) {
   const g = grp(x, 0, z, world); g.rotation.y = rot;
-  const body = T(col, { r: .5 }), blk = T(0x1c1b1e, { r: .6 }), roofc = T(0xe6c230, { r: .5 });
-  box(body, 1.25, .75, 1.7, 0, .78, .25, g); box(blk, 1.2, .1, 1.7, 0, .38, .25, g);
-  const cab = M(new THREE.CylinderGeometry(.15, .15, 1.2, 10), blk, 0, 1.5, -.5, g); cab.scale.set(1, 1, 1); box(roofc, 1.3, .08, 1.9, 0, 1.78, .1, g);
-  for (const sx of [-.55, .55]) box(blk, .06, .95, .06, sx, 1.3, -.52, g);
-  box(T(0x20303c, { r: .1, m: .5 }), 1.1, .6, .04, 0, 1.4, -.7, g); box(blk, 1.1, .75, .06, 0, 1.4, .98, g);
-  box(T(0x3a2a22), 1.05, .2, .6, 0, 1.0, .6, g);
-  const wheel = (wx, wz, r) => { const w = M(new THREE.CylinderGeometry(r, r, .22, 14), blk, wx, r, wz, g); w.rotation.z = Math.PI / 2; };
-  wheel(0, -1.0, .27); wheel(-.62, .9, .27); wheel(.62, .9, .27); addColl(x - .9, x + .9, z - 1.4, z + 1.4);
+  const body = T(col, { r: .42, m: .1 }), blk = T(0x18171a, { r: .7 }), hood = T(0x2c2a26, { r: .9 }), glass = T(0x9db4bd, { r: .08, m: .4 }), seat = T(0x6a2a24, { r: .8 }), chrome = T(0xb8bcc2, { r: .25, m: .8 });
+  box(blk, 1.1, .16, 2.3, 0, .36, -.05, g);                                   // chassis
+  box(body, 1.28, .5, 1.05, 0, .72, .62, g);                                  // rear body
+  const nose = M(new THREE.SphereGeometry(1, 14, 10), body, 0, .82, -.78, g); nose.scale.set(.5, .46, .72);   // rounded front cowl
+  box(body, .7, .34, .5, 0, .64, -.4, g);
+  hood.side = THREE.DoubleSide; const hd = M(new THREE.CylinderGeometry(.64, .64, 1.78, 16, 1, true, Math.PI / 2, Math.PI), hood, 0, 1.0, .5, g); hd.rotation.x = Math.PI / 2; box(body, .96, .1, .5, 0, .5, -1.18, g);   // curved canopy, front mudguard
+  const wsw = box(glass, 1.06, .62, .035, 0, 1.28, -.38, g); wsw.rotation.x = -.38;                              // sloped windscreen
+  for (const sx of [-.6, .6]) { box(blk, .05, .78, .05, sx, 1.0, -.3, g); box(blk, .05, .78, .05, sx, 1.0, 1.28, g); }
+  box(seat, 1.06, .2, .52, 0, .98, .92, g); box(seat, 1.06, .42, .12, 0, 1.2, 1.2, g); box(seat, .5, .14, .34, 0, .86, -.1, g);   // seats
+  const hb = M(new THREE.CylinderGeometry(.015, .015, .62, 6), chrome, 0, 1.0, -.82, g); hb.rotation.z = Math.PI / 2;              // handlebar
+  box(T(0xf2e9c8, { r: .4, em: 0xf2e9c8 }), .16, .12, .05, 0, .82, -1.36, g);                                                      // headlamp
+  const wheel = (wx, wz, r) => { const wh = M(new THREE.CylinderGeometry(r, r, .16, 16), blk, wx, r, wz, g); wh.rotation.z = Math.PI / 2; const hub = M(new THREE.CylinderGeometry(r * .45, r * .45, .18, 8), chrome, wx, r, wz, g); hub.rotation.z = Math.PI / 2; };
+  wheel(0, -1.2, .26); wheel(-.64, .98, .26); wheel(.64, .98, .26); addColl(x - .9, x + .9, z - 1.4, z + 1.4);
   return g;
 }
 function cart(x, z, rot, fruit) {
@@ -242,7 +247,7 @@ function cow(x, z, rot) {
     if (hash(z + 7 + s) > .7) garbage(s * (RW / 2 + SW - .4), z - 3);
     if (hash(z + 19 + s) > .6) drum(s * (RW / 2 + SW - 1.2), z + 4, 0x2f6fb0);
   }
-  cow(3.4, -24, 1.2); cow(-2.2, 52, .4);
+  window.COWS = [[3.4, -24, 1.2], [-2.2, 52, .4]];
   autoRick(-8, 0, Math.PI / 2, 0xf2c230); scooter(14, 6.5, 1.57, 0xc9372c);
   for (let x = -80; x <= 80; x += 15) { if (Math.abs(x) < 16) continue; const h = hash(x * .3); if (h < .3) cart(x, CROSS / 2 + 1.0, 1.57, 1); else if (h < .55) autoRick(x, -CROSS / 2 + .8, 1.57, 0xf2c230); }
   // site markers (activities)

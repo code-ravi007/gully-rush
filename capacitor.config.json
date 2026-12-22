@@ -1,0 +1,7 @@
+{
+  "appId": "com.gullyrush.game",
+  "appName": "Gully Rush",
+  "webDir": "dist",
+  "backgroundColor": "#14110f",
+  "android": { "allowMixedContent": false }
+}

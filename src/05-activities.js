@@ -7,14 +7,15 @@
   let st = null, bowler = null, fielders = [], ballM = null, bat = null, ballB = null, batB = null, stumps = [], ready = false;
   const prevBat = { p: new THREE.Vector3(), q: new THREE.Quaternion(), set: false }, _v = new THREE.Vector3(), _q2 = new THREE.Quaternion();
   const FIELD0 = [[PITCH.x - 12, PITCH.z + 12], [PITCH.x + 13, PITCH.z - 2], [PITCH.x - 9, PITCH.z - 14]];
+  if (MANUAL) window.__ck = { get st() { return st; }, get ball() { return ballB; }, get bat() { return batB; } };
   function build() {
     if (ready) return; ready = true;
-    bowler = new Human(HUMAN_PRESETS.bhai); scene.add(bowler.root);
-    FIELD0.forEach((p, i) => { const f = new Human(HUMAN_PRESETS[['santu', 'bholu', 'kaka'][i]]); f.root.position.set(p[0], 0, p[1]); scene.add(f.root); fielders.push(f); });
-    const bg = new THREE.Group(); M(G_BOX, T(0xcaa46a, { r: .6 }), 0, -.5, 0, bg).scale.set(.11, .62, .04); M(new THREE.CylinderGeometry(.018, .018, .3, 8), T(0x2a2a30), 0, -.1, 0, bg); bat = bg; hero.handR().add(bat); bat.position.set(0, -.3, -.03);
+    bowler = makeHuman('bhai'); scene.add(bowler.root);
+    FIELD0.forEach((p, i) => { const f = makeHuman(['santu', 'bholu', 'kaka'][i]); f.root.position.set(p[0], 0, p[1]); scene.add(f.root); fielders.push(f); });
+    const bg = new THREE.Group(); M(G_BOX, T(0xcaa46a, { r: .6 }), 0, -.5, 0, bg).scale.set(.11, .62, .04); M(new THREE.CylinderGeometry(.018, .018, .3, 8), T(0x2a2a30), 0, -.1, 0, bg); bat = bg; hero.handR().add(bat); bat.position.set(0, hero.hold ? .08 : -.3, hero.hold ? 0 : -.03);
     ballM = sph(T(0xd9402a, { r: .55 }), RAD, RAD, RAD, 0, 0, 0, scene); ballM.castShadow = !LOW; ballM.visible = false;
     ballB = new C.Body({ mass: .16, shape: new C.Sphere(RAD), material: PHYS.mats.ball, linearDamping: .03, angularDamping: .1 }); ballB.allowSleep = false; PHYS.w.addBody(ballB); ballB.position.set(0, -50, 0); ballB.type = C.Body.STATIC; ballB.updateMassProperties();
-    batB = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: PHYS.mats.bat, shape: new C.Box(new C.Vec3(.09, .35, .1)) }); PHYS.w.addBody(batB); batB.position.set(0, -50, 0);
+    batB = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: PHYS.mats.bat, shape: new C.Box(new C.Vec3(.1, .42, .12)) }); PHYS.w.addBody(batB); batB.position.set(0, -50, 0);
     // stumps are real bodies: three thin boxes at each end, knocked over by the ball
     for (const z of [STUMP_Z, BOWL_STUMP_Z]) for (const dx of [-.11, 0, .11]) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(.035, .72, .035), T(0xe9d9b0, { r: .6 })); mesh.castShadow = !LOW; scene.add(mesh);
@@ -39,7 +40,7 @@
   }
   function syncBat(dt) {
     hero.root.updateMatrixWorld(true); bat.updateMatrixWorld(true);
-    _v.set(0, -.5, 0); bat.localToWorld(_v); bat.getWorldQuaternion(_q2);
+    _v.set(0, -.56, 0); bat.localToWorld(_v); bat.getWorldQuaternion(_q2);
     if (prevBat.set && dt > 0) {
       const inv = 1 / dt; batB.velocity.set((_v.x - prevBat.p.x) * inv, (_v.y - prevBat.p.y) * inv, (_v.z - prevBat.p.z) * inv);
       const dq = _q2.clone().multiply(prevBat.q.clone().invert()); let ang = 2 * Math.acos(clamp(dq.w, -1, 1)); if (ang > Math.PI) ang -= 2 * Math.PI; const sn = Math.sqrt(Math.max(1e-8, 1 - dq.w * dq.w));
@@ -52,8 +53,8 @@
     id: 'cricket', name: 'Gully Cricket', blurb: 'Hit the over', color: '#ffb547', site: { x: 40, z: -14 }, lockMove: true,
     enter(api) {
       build(); st = { ball: 0, runs: 0, wk: 0, phase: 'wait', t: 1.6, sa: -1, swing: -1, live: false, liveT: 0, result: '', target: 14, over: false };
-      P.x = PITCH.x - .55; P.z = BAT_Z; P.y = groundY(P.x, P.z); P.heading = 0; P.vx = P.vz = 0; hero.root.position.set(P.x, P.y, P.z);
-      hero.handR().add(bat); bat.visible = true; prevBat.set = false; resetStumps(); setBall(false);
+      P.x = PITCH.x - .3; P.z = BAT_Z; P.y = groundY(P.x, P.z); P.heading = 0; P.vx = P.vz = 0; hero.root.position.set(P.x, P.y, P.z);
+      hero.handR().add(bat); bat.position.set(0, hero.hold ? .08 : -.3, hero.hold ? 0 : -.03); bat.visible = true; prevBat.set = false; resetStumps(); setBall(false);
       bowler.root.visible = true; fielders.forEach((f, i) => { f.root.visible = true; f.root.position.set(FIELD0[i][0], 0, FIELD0[i][1]); });
       bowler.root.position.set(PITCH.x, 0, BOWL_Z - 3.5); bowler.root.rotation.y = Math.PI;
       api.camera(() => ({ x: PITCH.x - 1.1, y: 1.85, z: BAT_Z + 3.7, lx: PITCH.x, ly: 1.1, lz: BAT_Z - 9, k: 6, fov: 54 }));
@@ -131,7 +132,7 @@
       st = { drops: pick, i: 0, time: 150, cur: pick[0], earned: 0, done: 0, tips: 0 };
       if (!parcel) { parcel = box(T(0xc8a06a, { r: .9 }), .42, .32, .34, 0, .18, -.28, null); box(T(0xe8461e, { r: .6 }), .44, .06, .1, 0, .0, 0, parcel); box(T(0xffffff, { r: .7 }), .14, .1, .01, .05, .06, -.17, parcel); }
       hero.J.chest.add(parcel); parcel.position.set(0, .0, -.27); parcel.visible = true;
-      if (!cust) { cust = new Human(HUMAN_PRESETS.meena); scene.add(cust.root); }
+      if (!cust) { cust = makeHuman('meena'); scene.add(cust.root); }
       placeCust(); toast('ORDER #1 PICKED UP'); update_hud();
     },
     update(dt, api) {
@@ -155,8 +156,16 @@
 })();
 
 // ===== boot =====
-Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]).then(() => {
-  setTimeout(() => { const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
+function swapPeople() { // replace the procedural placeholders with the Rocketbox people once they are loaded
+  if (!RB.ok) { COWS.forEach(q => cow(q[0], q[1], q[2])); return; }
+  const was = hero.root; scene.remove(was); hero = new RBHuman('gudu'); scene.add(hero.root); hero.root.visible = was.visible;
+  for (const n of NPCS) { const key = n.key; scene.remove(n.h.root); n.h = new RBHuman(key); scene.add(n.h.root); }
+  const cows = []; COWS.forEach((q, i) => { const a = makeAnimal(i ? 'Cow_Black_01' : 'Cow_Brown_01', q[0], q[1], q[2]); if (a) { cows.push(a); addColl(q[0] - .55, q[0] + .55, q[1] - .55, q[1] + .55); } });
+  makeAnimal('Dog_Beagle_01', 7.5, 18, 2.2); makeAnimal('Goat_White_01', -7.5, -33, -.6, 1); makeAnimal('Goat_White_01', -6.6, -32, 1.1, .85);
+  if (window.__g) window.__g.hero = hero;
+}
+Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load()]).then(() => {
+  setTimeout(() => { try { swapPeople(); } catch (e) { console.warn('swapPeople', e); RB.ok = false; } const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
 });
 if (MANUAL) {
   window.__g = { THREE, G, P, hero, CAM, camera, scene, renderer, ACTIVITIES, startActivity, tick(dt) { update(dt); }, ticks(n, dt) { for (let i = 0; i < n; i++) update(dt || 1 / 30); }, render() { renderer.render(scene, camera); }, tp(x, z, yaw) { P.x = x; P.z = z; CAM.yaw = yaw || 0; CAM.x = x; CAM.z = z + 5; hero.root.position.set(x, 0, z); }, keys, COLL, NPCS, actAPI, PHYS, groundY };

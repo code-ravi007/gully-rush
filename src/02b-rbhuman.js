@@ -1,0 +1,122 @@
+/* Realistic people: Microsoft Rocketbox avatars (MIT) played with Rocketbox motion-capture clips through an AnimationMixer.
+   RBHuman mirrors the small interface of the procedural Human (root, animate, kick, handR, J.chest, A.phase) so the game can swap one for the other. */
+const RB = {
+  ok: false, av: {}, clips: {}, tex: {}, V: { walk: 1.49, jog: 3.07, sprint: 5.86 },
+  ids: { gudu: 'Male_Adult_17', bhai: 'Male_Adult_07', santu: 'Male_Adult_15', bholu: 'Male_Adult_05', kaka: 'Male_Adult_14', meena: 'Female_Adult_11', ritu: 'Female_Adult_03' },
+};
+RB.animals = ['Cow_Brown_01', 'Cow_Black_01', 'Dog_Beagle_01', 'Goat_White_01'];
+RB.load = function () {
+  const dir = ASSET + 'people/', gl = new GLTFLoader(), tl = new THREE.TextureLoader();
+  const pgl = u => new Promise((res, rej) => gl.load(dir + u, res, undefined, rej));
+  const ptex = (u, srgb) => RB.tex[u] || (RB.tex[u] = new Promise((res, rej) => tl.load(dir + u, t => { t.flipY = false; t.anisotropy = LOW ? 1 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej)));
+  const jobs = [];
+  for (const n of ['idle', 'walk', 'jog', 'sprint']) jobs.push(pgl('clip_' + n + '.glb').then(g => { RB.clips[n] = RB.prepClip(g.animations[0]); }));
+  for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl(id + '.glb').then(async g => {
+    const [bc, hc, bn, hn] = await Promise.all([ptex(id + '_body_color.jpg', 1), ptex(id + '_head_color.jpg', 1), LOW ? null : ptex(id + '_body_normal.jpg'), LOW ? null : ptex(id + '_head_normal.jpg')]);
+    const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
+    g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
+  }));
+  for (const n of RB.animals) jobs.push(pgl(n + '.glb').then(async g => { const t = await ptex(n + '_color.jpg', 1); const m = LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .85, metalness: 0 }); g.mat = m; RB.av[n] = g; }));
+  return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
+};
+RB.blob = function () { if (RB._b) return RB._b; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (RB._b = new THREE.CanvasTexture(c)); };
+RB.prepClip = function (clip) { // keep the hip height, drop the forward root motion (the game moves the body)
+  for (const t of clip.tracks) if (t.name === 'Bip01.position') { const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; } }
+  clip.tracks = clip.tracks.filter(t => !/Footsteps|ExposeTransform|MotionExtraction/.test(t.name));
+  return clip;
+};
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3();
+const _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _ra = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
+class RBHuman {
+  constructor(key) {
+    const id = RB.ids[key] || RB.ids.bhai, src = RB.av[id];
+    this.key = key; const root = this.root = new THREE.Group(); const model = this.model = SkeletonUtils.clone(src.scene); root.add(model);
+    model.rotation.y = Math.PI; // Rocketbox faces +Z; the game faces -Z
+    this.bone = {}; model.traverse(o => {
+      if (o.isBone) this.bone[o.name] = o;
+      if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : src.mats.body; }
+    });
+    const b = n => this.bone[THREE.PropertyBinding.sanitizeNodeName('Bip01 ' + n)];
+    this.B = { pelvis: b('Pelvis'), spine: b('Spine'), spine1: b('Spine1'), spine2: b('Spine2'), neck: b('Neck'), head: b('Head'), uaL: b('L UpperArm'), uaR: b('R UpperArm'), faL: b('L Forearm'), faR: b('R Forearm'), haL: b('L Hand'), haR: b('R Hand'), thL: b('L Thigh'), thR: b('R Thigh'), caL: b('L Calf'), caR: b('R Calf') };
+    this.mix = new THREE.AnimationMixer(model); this.act = {}; this.w = { idle: 1, walk: 0, jog: 0, sprint: 0 };
+    for (const n of ['idle', 'walk', 'jog', 'sprint']) { const a = this.act[n] = this.mix.clipAction(RB.clips[n]); a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); a.time = Math.random() * RB.clips[n].duration; }
+    this.mix.timeScale = 1;
+    // hand-held items sit in a holder that follows the right hand
+    this.hold = new THREE.Group(); this.B.haR.add(this.hold); this.holdTilt = 0;
+    this.chest = this.J = { chest: new THREE.Group() }; root.add(this.J.chest);
+    if (key === 'gudu') { const bag = new THREE.Mesh(G_BOX, T(0x6b4a32, { r: .85 })); bag.scale.set(.24, .3, .11); bag.position.set(0, -.04, .15); bag.castShadow = !LOW; this.J.chest.add(bag); }
+    const sh = this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: RB.blob(), transparent: true, opacity: LOW ? .55 : .4, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; sh.renderOrder = 1; root.add(sh);
+    this.A = { phase: Math.random() * 6, t: 0, landW: 0, bw: 0, lean: 0 };
+    this._calib();
+  }
+  _calib() { // orient the holder so an item hangs straight down in the idle pose
+    this.mix.update(0); this.root.updateMatrixWorld(true);
+    _rq.copy(this.B.haR.getWorldQuaternion(_rq2)).invert(); this.root.getWorldQuaternion(_rq2); this.hold.quaternion.copy(_rq).multiply(_rq2); this.holdBase = this.hold.quaternion.clone(); this.hold.position.set(0, 0, 0);
+  }
+  kick(s) { if (s < 0) this.A.landW = Math.min(1, -s * 2.4); }
+  handR() { return this.hold; }
+  // rotate a bone about an axis given in the character's frame (x right, y up, -z forward), whatever the bone's own axes are
+  rot(bone, ax, ay, az, ang) {
+    if (!bone || Math.abs(ang) < 1e-4) return;
+    _qa.copy(this.model.quaternion).invert(); _ra.set(ax, ay, az).applyQuaternion(_qa); _qd.setFromAxisAngle(_ra, ang); // delta, in model space
+    bone.parent.getWorldQuaternion(_qp); this.model.getWorldQuaternion(_qa).invert(); _qp.premultiply(_qa); // parent orientation in model space
+    _qa.copy(_qp).invert(); bone.quaternion.premultiply(_qp).premultiply(_qd).premultiply(_qa);
+  }
+  // two-bone reach: bend the elbow and swing the shoulder so the hand lands on a world-space target (used so both hands stay on the bat)
+  reach(up, fo, ha, T) {
+    const S = _v1, E = _v2, H = _v3; up.getWorldPosition(S); fo.getWorldPosition(E); ha.getWorldPosition(H);
+    const l1 = S.distanceTo(E), l2 = E.distanceTo(H), d = clamp(S.distanceTo(T), .06, l1 + l2 - .002);
+    this.root.getWorldQuaternion(_qa).invert();
+    const phi0 = Math.acos(clamp(_v4.copy(S).sub(E).normalize().dot(_v5.copy(H).sub(E).normalize()), -1, 1)), phi = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+    _v4.copy(E).sub(S); _v5.copy(H).sub(E); _v6.crossVectors(_v4, _v5); if (_v6.lengthSq() < 1e-6) _v6.set(0, 1, 0).cross(_v4); _v6.normalize().applyQuaternion(_qa);
+    this.rot(fo, _v6.x, _v6.y, _v6.z, phi0 - phi);
+    ha.getWorldPosition(H); _v4.copy(H).sub(S).normalize(); _v5.copy(T).sub(S).normalize(); _v6.crossVectors(_v4, _v5);
+    const sl = _v6.length(); if (sl < 1e-5) return; const ang = Math.atan2(sl, _v4.dot(_v5)); _v6.normalize().applyQuaternion(_qa.copy(_qa)); // _qa still the inverse root rotation
+    this.rot(up, _v6.x, _v6.y, _v6.z, ang);
+  }
+  fwd(bone, a) { this.rot(bone, 1, 0, 0, a); }   // swing forward (rotation about the character's right axis)
+  animate(dt, mode, P, speed, ex) {
+    const A = this.A, w = this.w; P = P || {}; A.t += dt; ex = ex || null; speed = speed || 0;
+    const moving = mode === 'walk' || mode === 'run' || mode === 'air', s = (mode === 'idle' || !moving) ? 0 : speed, V = RB.V;
+    const tw = { idle: 0, walk: 0, jog: 0, sprint: 0 };
+    if (s < V.walk) { tw.walk = s / V.walk; tw.idle = 1 - tw.walk; } else if (s < V.jog) { const u = (s - V.walk) / (V.jog - V.walk); tw.walk = 1 - u; tw.jog = u; } else if (s < V.sprint) { const u = (s - V.jog) / (V.sprint - V.jog); tw.jog = 1 - u; tw.sprint = u; } else tw.sprint = 1;
+    let main = 'idle', mx = 0;
+    for (const n in w) { w[n] += (tw[n] - w[n]) * (1 - Math.exp(-12 * dt)); const a = this.act[n]; a.setEffectiveWeight(w[n]); a.timeScale = n === 'idle' ? 1 : clamp(s / V[n], .55, 1.6); if (n !== 'idle' && w[n] > mx) { mx = w[n]; main = n; } }
+    this.mix.update(dt);
+    if (mx > .05) A.phase = (this.act[main].time / RB.clips[main].duration) * Math.PI * 2; else A.phase += dt * 1.5;
+    const B = this.B; A.landW *= Math.exp(-7 * dt);
+    // --- additive pose layers on top of the mocap ---
+    const air = mode === 'air', yw = P.vy || 0;
+    if (air) { const up = clamp(yw / 5, -1, 1); this.fwd(B.thL, .55 + .15 * up); this.fwd(B.thR, -.1); this.fwd(B.caL, -.9); this.fwd(B.caR, -.55); this.fwd(B.uaL, -.5); this.fwd(B.uaR, .5); }
+    if (A.landW > .02) { const l = A.landW; this.fwd(B.thL, .5 * l); this.fwd(B.thR, .5 * l); this.fwd(B.caL, -.9 * l); this.fwd(B.caR, -.9 * l); this.fwd(B.spine, -.25 * l); }
+    let crouch = 0; // set below by poses that bend the knees
+    const hold = mode === 'stance' || mode === 'windup' || mode === 'bowl' || mode === 'wave' || (ex && ex.holdArms);
+    let ho = 0; // 1 when the arms are posed by hand
+    if (ex && ex.holdArms) { this.fwd(B.uaL, 1.0); this.fwd(B.uaR, 1.0); this.fwd(B.faL, 1.0); this.fwd(B.faR, 1.0); ho = 1; }
+    this.gripL = (mode === 'stance' || mode === 'windup'); this.holdTilt = this.gripL ? -.9 : 0; if (mode === 'stance') { this.fwd(B.uaL, .38); this.fwd(B.uaR, .38); this.fwd(B.faL, .8); this.fwd(B.faR, .8); this.fwd(B.thL, .38); this.fwd(B.thR, .38); this.fwd(B.caL, -.62); this.fwd(B.caR, -.62); crouch = .085; this.rot(B.uaL, 0, 0, 1, .42); this.rot(B.uaR, 0, 0, -1, .42); this.fwd(B.spine, -.2); ho = 1; }
+    if (mode === 'bowl') { A.bw = Math.min(1, A.bw + dt * 2.2); const b = A.bw; this.fwd(B.uaR, 3.0 * b); this.fwd(B.uaL, -.4 * b); this.rot(B.spine1, 0, 1, 0, -.35 * b); }
+    else A.bw = 0;
+    if (mode === 'wave') { this.rot(B.uaR, 0, 0, 1, 2.5); this.fwd(B.faR, .7 + Math.sin(A.t * 9) * .45); }
+    if (ex) {
+      if (ex.pyaw) this.rot(B.pelvis, 0, 1, 0, -ex.pyaw); if (ex.spy) this.rot(B.spine1, 0, 1, 0, -ex.spy); if (ex.hdy) this.rot(B.head, 0, 1, 0, -ex.hdy);
+      if (ex.spx) this.fwd(B.spine, -ex.spx);
+      if (!ex.holdArms) { if (ex.shLx) this.fwd(B.uaL, -ex.shLx); if (ex.shRx) this.fwd(B.uaR, -ex.shRx); }
+    }
+    this.model.position.y = -.16 * A.landW - crouch;
+    if (this.gripL) { this.hold.quaternion.copy(this.holdBase); this.hold.rotateX(this.holdTilt); this.hold.updateWorldMatrix(true, false); _v7.set(0, .13, 0); this.hold.localToWorld(_v7); this.reach(B.uaL, B.faL, B.haL, _v7); }
+    // lean into turns
+    A.lean += ((P.lean || 0) - A.lean) * (1 - Math.exp(-8 * dt)); this.model.rotation.z = -A.lean * .5;
+    // item holder follows the hand; tilt keeps a bat angled sensibly
+    this.hold.quaternion.copy(this.holdBase); this.hold.rotateX(this.holdTilt);
+    // chest anchor for carried parcels
+    this.root.updateMatrixWorld(true); B.spine2.getWorldPosition(_ra); this.root.worldToLocal(_ra); this.J.chest.position.copy(_ra);
+    this.shadow.position.y = .02 - (P.y || 0); this.shadow.scale.setScalar(clamp(1 - (P.y || 0) * .15, .4, 1));
+  }
+}
+function makeHuman(key) { return RB.ok ? new RBHuman(key) : new Human(HUMAN_PRESETS[key] || HUMAN_PRESETS.bhai); }
+
+function makeAnimal(name, x, z, rot, scale) {
+  const g = RB.av[name]; if (!g) return null; const o = SkeletonUtils.clone(g.scene); const wrap = new THREE.Group(); wrap.add(o); o.rotation.y = Math.PI;
+  o.traverse(c => { if (c.isSkinnedMesh) { c.material = g.mat; c.frustumCulled = false; c.castShadow = !LOW; c.receiveShadow = !LOW; } });
+  wrap.position.set(x, groundY(x, z), z); wrap.rotation.y = rot; wrap.scale.setScalar(scale || 1); scene.add(wrap); return wrap;
+}

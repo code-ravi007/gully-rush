@@ -355,6 +355,129 @@ class Human {
   }
 }
 
+/* Realistic people: Microsoft Rocketbox avatars (MIT) played with Rocketbox motion-capture clips through an AnimationMixer.
+   RBHuman mirrors the small interface of the procedural Human (root, animate, kick, handR, J.chest, A.phase) so the game can swap one for the other. */
+const RB = {
+  ok: false, av: {}, clips: {}, tex: {}, V: { walk: 1.49, jog: 3.07, sprint: 5.86 },
+  ids: { gudu: 'Male_Adult_17', bhai: 'Male_Adult_07', santu: 'Male_Adult_15', bholu: 'Male_Adult_05', kaka: 'Male_Adult_14', meena: 'Female_Adult_11', ritu: 'Female_Adult_03' },
+};
+RB.animals = ['Cow_Brown_01', 'Cow_Black_01', 'Dog_Beagle_01', 'Goat_White_01'];
+RB.load = function () {
+  const dir = ASSET + 'people/', gl = new GLTFLoader(), tl = new THREE.TextureLoader();
+  const pgl = u => new Promise((res, rej) => gl.load(dir + u, res, undefined, rej));
+  const ptex = (u, srgb) => RB.tex[u] || (RB.tex[u] = new Promise((res, rej) => tl.load(dir + u, t => { t.flipY = false; t.anisotropy = LOW ? 1 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej)));
+  const jobs = [];
+  for (const n of ['idle', 'walk', 'jog', 'sprint']) jobs.push(pgl('clip_' + n + '.glb').then(g => { RB.clips[n] = RB.prepClip(g.animations[0]); }));
+  for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl(id + '.glb').then(async g => {
+    const [bc, hc, bn, hn] = await Promise.all([ptex(id + '_body_color.jpg', 1), ptex(id + '_head_color.jpg', 1), LOW ? null : ptex(id + '_body_normal.jpg'), LOW ? null : ptex(id + '_head_normal.jpg')]);
+    const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
+    g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
+  }));
+  for (const n of RB.animals) jobs.push(pgl(n + '.glb').then(async g => { const t = await ptex(n + '_color.jpg', 1); const m = LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .85, metalness: 0 }); g.mat = m; RB.av[n] = g; }));
+  return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
+};
+RB.blob = function () { if (RB._b) return RB._b; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (RB._b = new THREE.CanvasTexture(c)); };
+RB.prepClip = function (clip) { // keep the hip height, drop the forward root motion (the game moves the body)
+  for (const t of clip.tracks) if (t.name === 'Bip01.position') { const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; } }
+  clip.tracks = clip.tracks.filter(t => !/Footsteps|ExposeTransform|MotionExtraction/.test(t.name));
+  return clip;
+};
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3();
+const _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _ra = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
+class RBHuman {
+  constructor(key) {
+    const id = RB.ids[key] || RB.ids.bhai, src = RB.av[id];
+    this.key = key; const root = this.root = new THREE.Group(); const model = this.model = SkeletonUtils.clone(src.scene); root.add(model);
+    model.rotation.y = Math.PI; // Rocketbox faces +Z; the game faces -Z
+    this.bone = {}; model.traverse(o => {
+      if (o.isBone) this.bone[o.name] = o;
+      if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : src.mats.body; }
+    });
+    const b = n => this.bone[THREE.PropertyBinding.sanitizeNodeName('Bip01 ' + n)];
+    this.B = { pelvis: b('Pelvis'), spine: b('Spine'), spine1: b('Spine1'), spine2: b('Spine2'), neck: b('Neck'), head: b('Head'), uaL: b('L UpperArm'), uaR: b('R UpperArm'), faL: b('L Forearm'), faR: b('R Forearm'), haL: b('L Hand'), haR: b('R Hand'), thL: b('L Thigh'), thR: b('R Thigh'), caL: b('L Calf'), caR: b('R Calf') };
+    this.mix = new THREE.AnimationMixer(model); this.act = {}; this.w = { idle: 1, walk: 0, jog: 0, sprint: 0 };
+    for (const n of ['idle', 'walk', 'jog', 'sprint']) { const a = this.act[n] = this.mix.clipAction(RB.clips[n]); a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); a.time = Math.random() * RB.clips[n].duration; }
+    this.mix.timeScale = 1;
+    // hand-held items sit in a holder that follows the right hand
+    this.hold = new THREE.Group(); this.B.haR.add(this.hold); this.holdTilt = 0;
+    this.chest = this.J = { chest: new THREE.Group() }; root.add(this.J.chest);
+    if (key === 'gudu') { const bag = new THREE.Mesh(G_BOX, T(0x6b4a32, { r: .85 })); bag.scale.set(.24, .3, .11); bag.position.set(0, -.04, .15); bag.castShadow = !LOW; this.J.chest.add(bag); }
+    const sh = this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: RB.blob(), transparent: true, opacity: LOW ? .55 : .4, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; sh.renderOrder = 1; root.add(sh);
+    this.A = { phase: Math.random() * 6, t: 0, landW: 0, bw: 0, lean: 0 };
+    this._calib();
+  }
+  _calib() { // orient the holder so an item hangs straight down in the idle pose
+    this.mix.update(0); this.root.updateMatrixWorld(true);
+    _rq.copy(this.B.haR.getWorldQuaternion(_rq2)).invert(); this.root.getWorldQuaternion(_rq2); this.hold.quaternion.copy(_rq).multiply(_rq2); this.holdBase = this.hold.quaternion.clone(); this.hold.position.set(0, 0, 0);
+  }
+  kick(s) { if (s < 0) this.A.landW = Math.min(1, -s * 2.4); }
+  handR() { return this.hold; }
+  // rotate a bone about an axis given in the character's frame (x right, y up, -z forward), whatever the bone's own axes are
+  rot(bone, ax, ay, az, ang) {
+    if (!bone || Math.abs(ang) < 1e-4) return;
+    _qa.copy(this.model.quaternion).invert(); _ra.set(ax, ay, az).applyQuaternion(_qa); _qd.setFromAxisAngle(_ra, ang); // delta, in model space
+    bone.parent.getWorldQuaternion(_qp); this.model.getWorldQuaternion(_qa).invert(); _qp.premultiply(_qa); // parent orientation in model space
+    _qa.copy(_qp).invert(); bone.quaternion.premultiply(_qp).premultiply(_qd).premultiply(_qa);
+  }
+  // two-bone reach: bend the elbow and swing the shoulder so the hand lands on a world-space target (used so both hands stay on the bat)
+  reach(up, fo, ha, T) {
+    const S = _v1, E = _v2, H = _v3; up.getWorldPosition(S); fo.getWorldPosition(E); ha.getWorldPosition(H);
+    const l1 = S.distanceTo(E), l2 = E.distanceTo(H), d = clamp(S.distanceTo(T), .06, l1 + l2 - .002);
+    this.root.getWorldQuaternion(_qa).invert();
+    const phi0 = Math.acos(clamp(_v4.copy(S).sub(E).normalize().dot(_v5.copy(H).sub(E).normalize()), -1, 1)), phi = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+    _v4.copy(E).sub(S); _v5.copy(H).sub(E); _v6.crossVectors(_v4, _v5); if (_v6.lengthSq() < 1e-6) _v6.set(0, 1, 0).cross(_v4); _v6.normalize().applyQuaternion(_qa);
+    this.rot(fo, _v6.x, _v6.y, _v6.z, phi0 - phi);
+    ha.getWorldPosition(H); _v4.copy(H).sub(S).normalize(); _v5.copy(T).sub(S).normalize(); _v6.crossVectors(_v4, _v5);
+    const sl = _v6.length(); if (sl < 1e-5) return; const ang = Math.atan2(sl, _v4.dot(_v5)); _v6.normalize().applyQuaternion(_qa.copy(_qa)); // _qa still the inverse root rotation
+    this.rot(up, _v6.x, _v6.y, _v6.z, ang);
+  }
+  fwd(bone, a) { this.rot(bone, 1, 0, 0, a); }   // swing forward (rotation about the character's right axis)
+  animate(dt, mode, P, speed, ex) {
+    const A = this.A, w = this.w; P = P || {}; A.t += dt; ex = ex || null; speed = speed || 0;
+    const moving = mode === 'walk' || mode === 'run' || mode === 'air', s = (mode === 'idle' || !moving) ? 0 : speed, V = RB.V;
+    const tw = { idle: 0, walk: 0, jog: 0, sprint: 0 };
+    if (s < V.walk) { tw.walk = s / V.walk; tw.idle = 1 - tw.walk; } else if (s < V.jog) { const u = (s - V.walk) / (V.jog - V.walk); tw.walk = 1 - u; tw.jog = u; } else if (s < V.sprint) { const u = (s - V.jog) / (V.sprint - V.jog); tw.jog = 1 - u; tw.sprint = u; } else tw.sprint = 1;
+    let main = 'idle', mx = 0;
+    for (const n in w) { w[n] += (tw[n] - w[n]) * (1 - Math.exp(-12 * dt)); const a = this.act[n]; a.setEffectiveWeight(w[n]); a.timeScale = n === 'idle' ? 1 : clamp(s / V[n], .55, 1.6); if (n !== 'idle' && w[n] > mx) { mx = w[n]; main = n; } }
+    this.mix.update(dt);
+    if (mx > .05) A.phase = (this.act[main].time / RB.clips[main].duration) * Math.PI * 2; else A.phase += dt * 1.5;
+    const B = this.B; A.landW *= Math.exp(-7 * dt);
+    // --- additive pose layers on top of the mocap ---
+    const air = mode === 'air', yw = P.vy || 0;
+    if (air) { const up = clamp(yw / 5, -1, 1); this.fwd(B.thL, .55 + .15 * up); this.fwd(B.thR, -.1); this.fwd(B.caL, -.9); this.fwd(B.caR, -.55); this.fwd(B.uaL, -.5); this.fwd(B.uaR, .5); }
+    if (A.landW > .02) { const l = A.landW; this.fwd(B.thL, .5 * l); this.fwd(B.thR, .5 * l); this.fwd(B.caL, -.9 * l); this.fwd(B.caR, -.9 * l); this.fwd(B.spine, -.25 * l); }
+    let crouch = 0; // set below by poses that bend the knees
+    const hold = mode === 'stance' || mode === 'windup' || mode === 'bowl' || mode === 'wave' || (ex && ex.holdArms);
+    let ho = 0; // 1 when the arms are posed by hand
+    if (ex && ex.holdArms) { this.fwd(B.uaL, 1.0); this.fwd(B.uaR, 1.0); this.fwd(B.faL, 1.0); this.fwd(B.faR, 1.0); ho = 1; }
+    this.gripL = (mode === 'stance' || mode === 'windup'); this.holdTilt = this.gripL ? -.9 : 0; if (mode === 'stance') { this.fwd(B.uaL, .38); this.fwd(B.uaR, .38); this.fwd(B.faL, .8); this.fwd(B.faR, .8); this.fwd(B.thL, .38); this.fwd(B.thR, .38); this.fwd(B.caL, -.62); this.fwd(B.caR, -.62); crouch = .085; this.rot(B.uaL, 0, 0, 1, .42); this.rot(B.uaR, 0, 0, -1, .42); this.fwd(B.spine, -.2); ho = 1; }
+    if (mode === 'bowl') { A.bw = Math.min(1, A.bw + dt * 2.2); const b = A.bw; this.fwd(B.uaR, 3.0 * b); this.fwd(B.uaL, -.4 * b); this.rot(B.spine1, 0, 1, 0, -.35 * b); }
+    else A.bw = 0;
+    if (mode === 'wave') { this.rot(B.uaR, 0, 0, 1, 2.5); this.fwd(B.faR, .7 + Math.sin(A.t * 9) * .45); }
+    if (ex) {
+      if (ex.pyaw) this.rot(B.pelvis, 0, 1, 0, -ex.pyaw); if (ex.spy) this.rot(B.spine1, 0, 1, 0, -ex.spy); if (ex.hdy) this.rot(B.head, 0, 1, 0, -ex.hdy);
+      if (ex.spx) this.fwd(B.spine, -ex.spx);
+      if (!ex.holdArms) { if (ex.shLx) this.fwd(B.uaL, -ex.shLx); if (ex.shRx) this.fwd(B.uaR, -ex.shRx); }
+    }
+    this.model.position.y = -.16 * A.landW - crouch;
+    if (this.gripL) { this.hold.quaternion.copy(this.holdBase); this.hold.rotateX(this.holdTilt); this.hold.updateWorldMatrix(true, false); _v7.set(0, .13, 0); this.hold.localToWorld(_v7); this.reach(B.uaL, B.faL, B.haL, _v7); }
+    // lean into turns
+    A.lean += ((P.lean || 0) - A.lean) * (1 - Math.exp(-8 * dt)); this.model.rotation.z = -A.lean * .5;
+    // item holder follows the hand; tilt keeps a bat angled sensibly
+    this.hold.quaternion.copy(this.holdBase); this.hold.rotateX(this.holdTilt);
+    // chest anchor for carried parcels
+    this.root.updateMatrixWorld(true); B.spine2.getWorldPosition(_ra); this.root.worldToLocal(_ra); this.J.chest.position.copy(_ra);
+    this.shadow.position.y = .02 - (P.y || 0); this.shadow.scale.setScalar(clamp(1 - (P.y || 0) * .15, .4, 1));
+  }
+}
+function makeHuman(key) { return RB.ok ? new RBHuman(key) : new Human(HUMAN_PRESETS[key] || HUMAN_PRESETS.bhai); }
+
+function makeAnimal(name, x, z, rot, scale) {
+  const g = RB.av[name]; if (!g) return null; const o = SkeletonUtils.clone(g.scene); const wrap = new THREE.Group(); wrap.add(o); o.rotation.y = Math.PI;
+  o.traverse(c => { if (c.isSkinnedMesh) { c.material = g.mat; c.frustumCulled = false; c.castShadow = !LOW; c.receiveShadow = !LOW; } });
+  wrap.position.set(x, groundY(x, z), z); wrap.rotation.y = rot; wrap.scale.setScalar(scale || 1); scene.add(wrap); return wrap;
+}
+
 /* The neighbourhood: a walkable open world. Fictional place ("Sharmaji ka Mohalla"); all shop names, signs and people are made up.
    Surfaces use real photographed CC0 textures (Poly Haven); signage, windows and wear are painted procedurally on top. */
 const COLL = [];   // static AABB colliders {x0,x1,z0,z1}
@@ -546,14 +669,19 @@ function wire(a, b, y, sag, n) {
 
 function autoRick(x, z, rot, col) {
   const g = grp(x, 0, z, world); g.rotation.y = rot;
-  const body = T(col, { r: .5 }), blk = T(0x1c1b1e, { r: .6 }), roofc = T(0xe6c230, { r: .5 });
-  box(body, 1.25, .75, 1.7, 0, .78, .25, g); box(blk, 1.2, .1, 1.7, 0, .38, .25, g);
-  const cab = M(new THREE.CylinderGeometry(.15, .15, 1.2, 10), blk, 0, 1.5, -.5, g); cab.scale.set(1, 1, 1); box(roofc, 1.3, .08, 1.9, 0, 1.78, .1, g);
-  for (const sx of [-.55, .55]) box(blk, .06, .95, .06, sx, 1.3, -.52, g);
-  box(T(0x20303c, { r: .1, m: .5 }), 1.1, .6, .04, 0, 1.4, -.7, g); box(blk, 1.1, .75, .06, 0, 1.4, .98, g);
-  box(T(0x3a2a22), 1.05, .2, .6, 0, 1.0, .6, g);
-  const wheel = (wx, wz, r) => { const w = M(new THREE.CylinderGeometry(r, r, .22, 14), blk, wx, r, wz, g); w.rotation.z = Math.PI / 2; };
-  wheel(0, -1.0, .27); wheel(-.62, .9, .27); wheel(.62, .9, .27); addColl(x - .9, x + .9, z - 1.4, z + 1.4);
+  const body = T(col, { r: .42, m: .1 }), blk = T(0x18171a, { r: .7 }), hood = T(0x2c2a26, { r: .9 }), glass = T(0x9db4bd, { r: .08, m: .4 }), seat = T(0x6a2a24, { r: .8 }), chrome = T(0xb8bcc2, { r: .25, m: .8 });
+  box(blk, 1.1, .16, 2.3, 0, .36, -.05, g);                                   // chassis
+  box(body, 1.28, .5, 1.05, 0, .72, .62, g);                                  // rear body
+  const nose = M(new THREE.SphereGeometry(1, 14, 10), body, 0, .82, -.78, g); nose.scale.set(.5, .46, .72);   // rounded front cowl
+  box(body, .7, .34, .5, 0, .64, -.4, g);
+  hood.side = THREE.DoubleSide; const hd = M(new THREE.CylinderGeometry(.64, .64, 1.78, 16, 1, true, Math.PI / 2, Math.PI), hood, 0, 1.0, .5, g); hd.rotation.x = Math.PI / 2; box(body, .96, .1, .5, 0, .5, -1.18, g);   // curved canopy, front mudguard
+  const wsw = box(glass, 1.06, .62, .035, 0, 1.28, -.38, g); wsw.rotation.x = -.38;                              // sloped windscreen
+  for (const sx of [-.6, .6]) { box(blk, .05, .78, .05, sx, 1.0, -.3, g); box(blk, .05, .78, .05, sx, 1.0, 1.28, g); }
+  box(seat, 1.06, .2, .52, 0, .98, .92, g); box(seat, 1.06, .42, .12, 0, 1.2, 1.2, g); box(seat, .5, .14, .34, 0, .86, -.1, g);   // seats
+  const hb = M(new THREE.CylinderGeometry(.015, .015, .62, 6), chrome, 0, 1.0, -.82, g); hb.rotation.z = Math.PI / 2;              // handlebar
+  box(T(0xf2e9c8, { r: .4, em: 0xf2e9c8 }), .16, .12, .05, 0, .82, -1.36, g);                                                      // headlamp
+  const wheel = (wx, wz, r) => { const wh = M(new THREE.CylinderGeometry(r, r, .16, 16), blk, wx, r, wz, g); wh.rotation.z = Math.PI / 2; const hub = M(new THREE.CylinderGeometry(r * .45, r * .45, .18, 8), chrome, wx, r, wz, g); hub.rotation.z = Math.PI / 2; };
+  wheel(0, -1.2, .26); wheel(-.64, .98, .26); wheel(.64, .98, .26); addColl(x - .9, x + .9, z - 1.4, z + 1.4);
   return g;
 }
 function cart(x, z, rot, fruit) {
@@ -599,7 +727,7 @@ function cow(x, z, rot) {
     if (hash(z + 7 + s) > .7) garbage(s * (RW / 2 + SW - .4), z - 3);
     if (hash(z + 19 + s) > .6) drum(s * (RW / 2 + SW - 1.2), z + 4, 0x2f6fb0);
   }
-  cow(3.4, -24, 1.2); cow(-2.2, 52, .4);
+  window.COWS = [[3.4, -24, 1.2], [-2.2, 52, .4]];
   autoRick(-8, 0, Math.PI / 2, 0xf2c230); scooter(14, 6.5, 1.57, 0xc9372c);
   for (let x = -80; x <= 80; x += 15) { if (Math.abs(x) < 16) continue; const h = hash(x * .3); if (h < .3) cart(x, CROSS / 2 + 1.0, 1.57, 1); else if (h < .55) autoRick(x, -CROSS / 2 + .8, 1.57, 0xf2c230); }
   // site markers (activities)
@@ -729,7 +857,7 @@ function physStep(dt, px, py, pz) {
 /* Open-world game loop: movement, camera, minimap, audio, UI, and the activity system. */
 const $ = id => document.getElementById(id);
 const G = { t: 0, mode: 'boot', paused: false, coinsRun: 0, act: null, camOverride: null, prompt: null, loaded: false };
-const hero = new Human(HUMAN_PRESETS.gudu); scene.add(hero.root);
+let hero = new Human(HUMAN_PRESETS.gudu); scene.add(hero.root);
 const P = { x: -1.5, z: 12, y: 0, vy: 0, vx: 0, vz: 0, heading: Math.PI, speed: 0, lean: 0, onGround: true, jumpBuf: 0 };
 const CAM = { yaw: 0, pitch: .3, dist: 4.4, x: 0, y: 3, z: 0, lx: 0, ly: 1.4, lz: 0, targetYaw: 0 };
 const keys = {}; const STICK = { x: 0, y: 0, active: false, id: null, ox: 0, oy: 0 };
@@ -796,7 +924,8 @@ function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" s
 function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
 function credits(fromPause) {
   modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, Sharmaji's mohalla, every shop name, sign, character and company in it (including ZipDabba) are fictional. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
-  <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, people, props and music are made by the game.</p>
+  <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, props and music are made by the game.</p>
+  <p><b>People and animals:</b> avatars, animals and motion-capture clips from the Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), MIT licence, Copyright (c) 2020 Microsoft. Textures were resized and one jacket logo was painted out. The characters in this game are fictional.</p>
   <p><b>Libraries:</b> three.js r160 (MIT, text below) and cannon-es physics (MIT, Copyright (c) 2015 cannon.js authors and Pedro Sousa).</p><pre>The MIT License
 
 Copyright © 2010-2023 three.js authors
@@ -811,10 +940,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 // ---------- NPC pedestrians ----------
 (function npcs() {
-  const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['bholu', 'z', 6.3, -70, -14, 1.2]];
+  const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['ritu', 'z', 6.3, -70, -14, 1.2]];
   defs.slice(0, LOW ? 3 : MED ? 5 : 6).forEach((d, i) => {
-    const h = new Human(HUMAN_PRESETS[d[0]]); h.root.visible = true; scene.add(h.root);
-    NPCS.push({ h, axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
+    const h = makeHuman(d[0]); h.root.visible = true; scene.add(h.root);
+    NPCS.push({ h, key: d[0], axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
   });
 })();
 function updateNPCs(dt) {
@@ -1021,14 +1150,15 @@ G.begin = begin;
   let st = null, bowler = null, fielders = [], ballM = null, bat = null, ballB = null, batB = null, stumps = [], ready = false;
   const prevBat = { p: new THREE.Vector3(), q: new THREE.Quaternion(), set: false }, _v = new THREE.Vector3(), _q2 = new THREE.Quaternion();
   const FIELD0 = [[PITCH.x - 12, PITCH.z + 12], [PITCH.x + 13, PITCH.z - 2], [PITCH.x - 9, PITCH.z - 14]];
+  if (MANUAL) window.__ck = { get st() { return st; }, get ball() { return ballB; }, get bat() { return batB; } };
   function build() {
     if (ready) return; ready = true;
-    bowler = new Human(HUMAN_PRESETS.bhai); scene.add(bowler.root);
-    FIELD0.forEach((p, i) => { const f = new Human(HUMAN_PRESETS[['santu', 'bholu', 'kaka'][i]]); f.root.position.set(p[0], 0, p[1]); scene.add(f.root); fielders.push(f); });
-    const bg = new THREE.Group(); M(G_BOX, T(0xcaa46a, { r: .6 }), 0, -.5, 0, bg).scale.set(.11, .62, .04); M(new THREE.CylinderGeometry(.018, .018, .3, 8), T(0x2a2a30), 0, -.1, 0, bg); bat = bg; hero.handR().add(bat); bat.position.set(0, -.3, -.03);
+    bowler = makeHuman('bhai'); scene.add(bowler.root);
+    FIELD0.forEach((p, i) => { const f = makeHuman(['santu', 'bholu', 'kaka'][i]); f.root.position.set(p[0], 0, p[1]); scene.add(f.root); fielders.push(f); });
+    const bg = new THREE.Group(); M(G_BOX, T(0xcaa46a, { r: .6 }), 0, -.5, 0, bg).scale.set(.11, .62, .04); M(new THREE.CylinderGeometry(.018, .018, .3, 8), T(0x2a2a30), 0, -.1, 0, bg); bat = bg; hero.handR().add(bat); bat.position.set(0, hero.hold ? .08 : -.3, hero.hold ? 0 : -.03);
     ballM = sph(T(0xd9402a, { r: .55 }), RAD, RAD, RAD, 0, 0, 0, scene); ballM.castShadow = !LOW; ballM.visible = false;
     ballB = new C.Body({ mass: .16, shape: new C.Sphere(RAD), material: PHYS.mats.ball, linearDamping: .03, angularDamping: .1 }); ballB.allowSleep = false; PHYS.w.addBody(ballB); ballB.position.set(0, -50, 0); ballB.type = C.Body.STATIC; ballB.updateMassProperties();
-    batB = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: PHYS.mats.bat, shape: new C.Box(new C.Vec3(.09, .35, .1)) }); PHYS.w.addBody(batB); batB.position.set(0, -50, 0);
+    batB = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: PHYS.mats.bat, shape: new C.Box(new C.Vec3(.1, .42, .12)) }); PHYS.w.addBody(batB); batB.position.set(0, -50, 0);
     // stumps are real bodies: three thin boxes at each end, knocked over by the ball
     for (const z of [STUMP_Z, BOWL_STUMP_Z]) for (const dx of [-.11, 0, .11]) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(.035, .72, .035), T(0xe9d9b0, { r: .6 })); mesh.castShadow = !LOW; scene.add(mesh);
@@ -1053,7 +1183,7 @@ G.begin = begin;
   }
   function syncBat(dt) {
     hero.root.updateMatrixWorld(true); bat.updateMatrixWorld(true);
-    _v.set(0, -.5, 0); bat.localToWorld(_v); bat.getWorldQuaternion(_q2);
+    _v.set(0, -.56, 0); bat.localToWorld(_v); bat.getWorldQuaternion(_q2);
     if (prevBat.set && dt > 0) {
       const inv = 1 / dt; batB.velocity.set((_v.x - prevBat.p.x) * inv, (_v.y - prevBat.p.y) * inv, (_v.z - prevBat.p.z) * inv);
       const dq = _q2.clone().multiply(prevBat.q.clone().invert()); let ang = 2 * Math.acos(clamp(dq.w, -1, 1)); if (ang > Math.PI) ang -= 2 * Math.PI; const sn = Math.sqrt(Math.max(1e-8, 1 - dq.w * dq.w));
@@ -1066,8 +1196,8 @@ G.begin = begin;
     id: 'cricket', name: 'Gully Cricket', blurb: 'Hit the over', color: '#ffb547', site: { x: 40, z: -14 }, lockMove: true,
     enter(api) {
       build(); st = { ball: 0, runs: 0, wk: 0, phase: 'wait', t: 1.6, sa: -1, swing: -1, live: false, liveT: 0, result: '', target: 14, over: false };
-      P.x = PITCH.x - .55; P.z = BAT_Z; P.y = groundY(P.x, P.z); P.heading = 0; P.vx = P.vz = 0; hero.root.position.set(P.x, P.y, P.z);
-      hero.handR().add(bat); bat.visible = true; prevBat.set = false; resetStumps(); setBall(false);
+      P.x = PITCH.x - .3; P.z = BAT_Z; P.y = groundY(P.x, P.z); P.heading = 0; P.vx = P.vz = 0; hero.root.position.set(P.x, P.y, P.z);
+      hero.handR().add(bat); bat.position.set(0, hero.hold ? .08 : -.3, hero.hold ? 0 : -.03); bat.visible = true; prevBat.set = false; resetStumps(); setBall(false);
       bowler.root.visible = true; fielders.forEach((f, i) => { f.root.visible = true; f.root.position.set(FIELD0[i][0], 0, FIELD0[i][1]); });
       bowler.root.position.set(PITCH.x, 0, BOWL_Z - 3.5); bowler.root.rotation.y = Math.PI;
       api.camera(() => ({ x: PITCH.x - 1.1, y: 1.85, z: BAT_Z + 3.7, lx: PITCH.x, ly: 1.1, lz: BAT_Z - 9, k: 6, fov: 54 }));
@@ -1145,7 +1275,7 @@ G.begin = begin;
       st = { drops: pick, i: 0, time: 150, cur: pick[0], earned: 0, done: 0, tips: 0 };
       if (!parcel) { parcel = box(T(0xc8a06a, { r: .9 }), .42, .32, .34, 0, .18, -.28, null); box(T(0xe8461e, { r: .6 }), .44, .06, .1, 0, .0, 0, parcel); box(T(0xffffff, { r: .7 }), .14, .1, .01, .05, .06, -.17, parcel); }
       hero.J.chest.add(parcel); parcel.position.set(0, .0, -.27); parcel.visible = true;
-      if (!cust) { cust = new Human(HUMAN_PRESETS.meena); scene.add(cust.root); }
+      if (!cust) { cust = makeHuman('meena'); scene.add(cust.root); }
       placeCust(); toast('ORDER #1 PICKED UP'); update_hud();
     },
     update(dt, api) {
@@ -1169,8 +1299,16 @@ G.begin = begin;
 })();
 
 // ===== boot =====
-Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]).then(() => {
-  setTimeout(() => { const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
+function swapPeople() { // replace the procedural placeholders with the Rocketbox people once they are loaded
+  if (!RB.ok) { COWS.forEach(q => cow(q[0], q[1], q[2])); return; }
+  const was = hero.root; scene.remove(was); hero = new RBHuman('gudu'); scene.add(hero.root); hero.root.visible = was.visible;
+  for (const n of NPCS) { const key = n.key; scene.remove(n.h.root); n.h = new RBHuman(key); scene.add(n.h.root); }
+  const cows = []; COWS.forEach((q, i) => { const a = makeAnimal(i ? 'Cow_Black_01' : 'Cow_Brown_01', q[0], q[1], q[2]); if (a) { cows.push(a); addColl(q[0] - .55, q[0] + .55, q[1] - .55, q[1] + .55); } });
+  makeAnimal('Dog_Beagle_01', 7.5, 18, 2.2); makeAnimal('Goat_White_01', -7.5, -33, -.6, 1); makeAnimal('Goat_White_01', -6.6, -32, 1.1, .85);
+  if (window.__g) window.__g.hero = hero;
+}
+Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load()]).then(() => {
+  setTimeout(() => { try { swapPeople(); } catch (e) { console.warn('swapPeople', e); RB.ok = false; } const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
 });
 if (MANUAL) {
   window.__g = { THREE, G, P, hero, CAM, camera, scene, renderer, ACTIVITIES, startActivity, tick(dt) { update(dt); }, ticks(n, dt) { for (let i = 0; i < n; i++) update(dt || 1 / 30); }, render() { renderer.render(scene, camera); }, tp(x, z, yaw) { P.x = x; P.z = z; CAM.yaw = yaw || 0; CAM.x = x; CAM.z = z + 5; hero.root.position.set(x, 0, z); }, keys, COLL, NPCS, actAPI, PHYS, groundY };

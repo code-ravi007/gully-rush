@@ -1,7 +1,7 @@
 /* Open-world game loop: movement, camera, minimap, audio, UI, and the activity system. */
 const $ = id => document.getElementById(id);
 const G = { t: 0, mode: 'boot', paused: false, coinsRun: 0, act: null, camOverride: null, prompt: null, loaded: false };
-const hero = new Human(HUMAN_PRESETS.gudu); scene.add(hero.root);
+let hero = new Human(HUMAN_PRESETS.gudu); scene.add(hero.root);
 const P = { x: -1.5, z: 12, y: 0, vy: 0, vx: 0, vz: 0, heading: Math.PI, speed: 0, lean: 0, onGround: true, jumpBuf: 0 };
 const CAM = { yaw: 0, pitch: .3, dist: 4.4, x: 0, y: 3, z: 0, lx: 0, ly: 1.4, lz: 0, targetYaw: 0 };
 const keys = {}; const STICK = { x: 0, y: 0, active: false, id: null, ox: 0, oy: 0 };
@@ -68,7 +68,8 @@ function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" s
 function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
 function credits(fromPause) {
   modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, Sharmaji's mohalla, every shop name, sign, character and company in it (including ZipDabba) are fictional. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
-  <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, people, props and music are made by the game.</p>
+  <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, props and music are made by the game.</p>
+  <p><b>People and animals:</b> avatars, animals and motion-capture clips from the Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), MIT licence, Copyright (c) 2020 Microsoft. Textures were resized and one jacket logo was painted out. The characters in this game are fictional.</p>
   <p><b>Libraries:</b> three.js r160 (MIT, text below) and cannon-es physics (MIT, Copyright (c) 2015 cannon.js authors and Pedro Sousa).</p><pre>The MIT License
 
 Copyright © 2010-2023 three.js authors
@@ -83,10 +84,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 // ---------- NPC pedestrians ----------
 (function npcs() {
-  const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['bholu', 'z', 6.3, -70, -14, 1.2]];
+  const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['ritu', 'z', 6.3, -70, -14, 1.2]];
   defs.slice(0, LOW ? 3 : MED ? 5 : 6).forEach((d, i) => {
-    const h = new Human(HUMAN_PRESETS[d[0]]); h.root.visible = true; scene.add(h.root);
-    NPCS.push({ h, axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
+    const h = makeHuman(d[0]); h.root.visible = true; scene.add(h.root);
+    NPCS.push({ h, key: d[0], axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
   });
 })();
 function updateNPCs(dt) {
