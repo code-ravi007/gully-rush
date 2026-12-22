@@ -65,7 +65,7 @@ const texLoader = new THREE.TextureLoader(); const texCache = {};
 // photo material from Poly Haven set <name>: diffuse + normal + roughness. rep = metres per tile.
 function photoMat(name, rep, o) {
   o = o || {}; const key = name + rep + JSON.stringify(o); if (texCache[key]) return texCache[key];
-  const ld = (suf, srgb) => { const t = texLoader.load(ASSET + 'tex/' + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const ld = (suf, srgb) => { const t = texLoader.load(ASSET + 'tex/' + (LOW || MED ? 'lo/' : '') + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const m = stdMat(LOW ? { map: ld('diff', 1), color: o.tint === undefined ? 0xffffff : o.tint } : { map: ld('diff', 1), normalMap: ld('nor_gl'), roughnessMap: ld('rough'), roughness: 1, color: o.tint === undefined ? 0xffffff : o.tint });
   if (m.normalScale) m.normalScale.set(o.ns === undefined ? 1.1 : o.ns, o.ns === undefined ? 1.1 : o.ns); m.userData.rep = rep; return (texCache[key] = m);
 }

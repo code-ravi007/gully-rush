@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Gully Rush</title><meta name="claude:search" content="Gully Rush is a 3D open-world game set in a fictional Indian neighbourhood. You walk, run and jump through lanes with shops, wires, stalls and rickshaws, and join activities such as gully cricket and a parcel delivery job. Realistic photo-textured look, third-person camera, similar to a small GTA-style sandbox."><style>:root{--ink:#fff;--glass:rgba(18,16,30,.46);--line:rgba(255,255,255,.18);--accent:#ffb547;--accent2:#ff7a45}
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Gully Rush</title><meta name="claude:search" content="Gully Rush is a 3D open-world game set in a fictional Indian neighbourhood. You walk, run and jump through lanes with shops, wires, stalls and rickshaws, and join activities such as gully cricket and a parcel delivery job. Realistic photo-textured look, third-person camera, similar to a small GTA-style sandbox."><link rel="manifest" href="assets/manifest.webmanifest"><meta name="theme-color" content="#14110f"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><style>:root{--ink:#fff;--glass:rgba(18,16,30,.46);--line:rgba(255,255,255,.18);--accent:#ffb547;--accent2:#ff7a45}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#f0cfb4;font-family:"SF Pro Display","Segoe UI",Inter,Roboto,system-ui,sans-serif;touch-action:none;color:var(--ink)}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -152,7 +152,7 @@ const texLoader = new THREE.TextureLoader(); const texCache = {};
 // photo material from Poly Haven set <name>: diffuse + normal + roughness. rep = metres per tile.
 function photoMat(name, rep, o) {
   o = o || {}; const key = name + rep + JSON.stringify(o); if (texCache[key]) return texCache[key];
-  const ld = (suf, srgb) => { const t = texLoader.load(ASSET + 'tex/' + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const ld = (suf, srgb) => { const t = texLoader.load(ASSET + 'tex/' + (LOW || MED ? 'lo/' : '') + name + '_' + suf + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const m = stdMat(LOW ? { map: ld('diff', 1), color: o.tint === undefined ? 0xffffff : o.tint } : { map: ld('diff', 1), normalMap: ld('nor_gl'), roughnessMap: ld('rough'), roughness: 1, color: o.tint === undefined ? 0xffffff : o.tint });
   if (m.normalScale) m.normalScale.set(o.ns === undefined ? 1.1 : o.ns, o.ns === undefined ? 1.1 : o.ns); m.userData.rep = rep; return (texCache[key] = m);
 }
@@ -369,7 +369,7 @@ RB.load = function () {
   const jobs = [];
   for (const n of ['idle', 'walk', 'jog', 'sprint']) jobs.push(pgl('clip_' + n + '.glb').then(g => { RB.clips[n] = RB.prepClip(g.animations[0]); }));
   for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl(id + '.glb').then(async g => {
-    const [bc, hc, bn, hn] = await Promise.all([ptex(id + '_body_color.jpg', 1), ptex(id + '_head_color.jpg', 1), LOW ? null : ptex(id + '_body_normal.jpg'), LOW ? null : ptex(id + '_head_normal.jpg')]);
+    const [bc, hc, bn, hn] = await Promise.all([ptex((LOW || MED ? 'lo/' : '') + id + '_body_color.jpg', 1), ptex((LOW || MED ? 'lo/' : '') + id + '_head_color.jpg', 1), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_body_normal.jpg'), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_head_normal.jpg')]);
     const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
   }));
@@ -1313,4 +1313,4 @@ Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]),
 if (MANUAL) {
   window.__g = { THREE, G, P, hero, CAM, camera, scene, renderer, ACTIVITIES, startActivity, tick(dt) { update(dt); }, ticks(n, dt) { for (let i = 0; i < n; i++) update(dt || 1 / 30); }, render() { renderer.render(scene, camera); }, tp(x, z, yaw) { P.x = x; P.z = z; CAM.yaw = yaw || 0; CAM.x = x; CAM.z = z + 5; hero.root.position.set(x, 0, z); }, keys, COLL, NPCS, actAPI, PHYS, groundY };
 } else requestAnimationFrame(frame);
-</script></body></html>
+</script><script>if('serviceWorker' in navigator&&!/[?&]manual/.test(location.search)&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active&&r.active.postMessage({urls:performance.getEntriesByType('resource').map(e=>e.name)}),6000)).catch(()=>{}));</script></body></html>

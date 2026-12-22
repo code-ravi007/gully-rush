@@ -14,3 +14,9 @@ Locally: `npm ci && python3 build.py && npx cap sync android && cd android && ./
 
 ## Licences
 See `THIRD_PARTY.md`.
+
+## PWA
+`dist/` is an installable, offline-capable PWA (manifest + service worker `sw.js`, which caches everything the device downloaded after first play). The `Pages` workflow deploys `dist/` to GitHub Pages on push to `main`. Open the URL on the phone, then "Add to Home screen" / "Install app".
+
+## Low-end phones
+Quality tier is automatic (`?q=low` to force). Low tier: about 6 MB download, about 50 MB of texture memory, no shadows or HDRI, Lambert materials, about 180 draw calls (headless measurements; see the repo thread for numbers).

@@ -12,7 +12,7 @@ RB.load = function () {
   const jobs = [];
   for (const n of ['idle', 'walk', 'jog', 'sprint']) jobs.push(pgl('clip_' + n + '.glb').then(g => { RB.clips[n] = RB.prepClip(g.animations[0]); }));
   for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl(id + '.glb').then(async g => {
-    const [bc, hc, bn, hn] = await Promise.all([ptex(id + '_body_color.jpg', 1), ptex(id + '_head_color.jpg', 1), LOW ? null : ptex(id + '_body_normal.jpg'), LOW ? null : ptex(id + '_head_normal.jpg')]);
+    const [bc, hc, bn, hn] = await Promise.all([ptex((LOW || MED ? 'lo/' : '') + id + '_body_color.jpg', 1), ptex((LOW || MED ? 'lo/' : '') + id + '_head_color.jpg', 1), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_body_normal.jpg'), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_head_normal.jpg')]);
     const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
   }));
