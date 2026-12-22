@@ -156,7 +156,13 @@
 })();
 
 // ===== boot =====
-function swapPeople() { // replace the procedural placeholders with the Rocketbox people once they are loaded
+function swapChai() { // replace the procedural stalls with the Blender-made chai stall (same footprint and facing)
+  if (!RB.chai || !RB.chai.body || !window.STALLS) return; const tp = [0x2f6fb0, 0xd9702a, 0x2e8a5a, 0xb8372c];
+  for (const s of STALLS) { world.remove(s.g);
+    for (const [geo, mat] of [[RB.chai.body.geo, RB.chai.body.mat], [RB.chai.tarp.geo, RB.chai.tarp.mats[Math.max(0, tp.indexOf(s.tarp))]]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0, s.z); m.rotation.y = s.rot; world.add(m); } }
+}
+function swapPeople() {
+  try { swapChai(); } catch (e) { console.warn('swapChai', e); } // replace the procedural placeholders with the Rocketbox people once they are loaded
   if (!RB.ok) { COWS.forEach(q => cow(q[0], q[1], q[2])); return; }
   const was = hero.root; scene.remove(was); hero = new RBHuman('gudu'); scene.add(hero.root); hero.root.visible = was.visible;
   for (const n of NPCS) { const key = n.key; scene.remove(n.h.root); n.h = new RBHuman(key); scene.add(n.h.root); }

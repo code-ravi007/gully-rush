@@ -17,6 +17,19 @@ RB.load = function () {
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
   }));
   for (const n of RB.animals) jobs.push(pgl(n + '.glb').then(async g => { const t = await ptex(n + '_color.jpg', 1); const m = LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .85, metalness: 0 }); g.mat = m; RB.av[n] = g; }));
+  // Blender-made chai stall: vertex-colour albedo + one baked AO texture, Meshopt-compressed; optional, falls back to the procedural stall
+  if (!/[?&]oldstall/.test(location.search)) { const mg = new GLTFLoader(); mg.setMeshoptDecoder(MeshoptDecoder); RB.chai = {};
+    jobs.push(new Promise((res, rej) => mg.load(ASSET + 'chai_stall.glb', res, undefined, rej)).then(async g => {
+      const ao = await new Promise((res, rej) => tl.load(ASSET + 'chai_ao.jpg', res, undefined, rej)); ao.flipY = false; ao.colorSpace = THREE.SRGBColorSpace; ao.anisotropy = LOW ? 1 : 4;
+      const geos = []; g.scene.updateMatrixWorld(true);
+      g.scene.traverse(o => { if (!o.isMesh) return; const geo = o.geometry, mw = o.matrixWorld.clone(); if (geo.attributes.color_1) geo.setAttribute('color', geo.attributes.color_1); // Blender exports its default white set as COLOR_0 and ours as COLOR_1
+        // meshopt quantization keeps the dequantize scale on the node: un-quantize and bake it in so the world baker can merge the geometry
+        for (const k of Object.keys(geo.attributes)) { const a = geo.attributes[k]; if (!['position', 'normal', 'uv', 'color'].includes(k)) { geo.deleteAttribute(k); continue; } const n = k === 'color' ? 3 : a.itemSize, f = new Float32Array(a.count * n);
+          for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = [a.getX, a.getY, a.getZ][j].call(a, i); geo.setAttribute(k, new THREE.BufferAttribute(f, n)); }
+        geo.applyMatrix4(mw); geos.push(geo); });
+      const mk = o => LOW ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial(Object.assign({ roughness: .85, metalness: 0 }, o));
+      RB.chai.body = { geo: geos[0], mat: mk({ map: ao, vertexColors: true }) };
+      RB.chai.tarp = { geo: geos[1], mats: [0x2f6fb0, 0xd9702a, 0x2e8a5a, 0xb8372c].map(c => mk({ map: ao, vertexColors: false, color: c, side: THREE.DoubleSide })) }; }).catch(e => { console.warn('chai load failed', e); RB.chai = null; })); }
   return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
 };
 RB.blob = function () { if (RB._b) return RB._b; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (RB._b = new THREE.CanvasTexture(c)); };

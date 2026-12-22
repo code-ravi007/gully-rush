@@ -283,13 +283,13 @@ function cart(x, z, rot, fruit) {
   addColl(x - .9, x + .9, z - 1.3, z + 1.3);
 }
 function stall(x, z, rot, tarp) {
-  const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = photoMat('brown_planks_03', 1.1, { tint: 0xc8aa88 });
+  const g = grp(x, 0, z, world); g.rotation.y = rot = x < 0 ? Math.PI / 2 : -Math.PI / 2; (window.STALLS = window.STALLS || []).push({ g, x, z, rot, tarp }); const wood = photoMat('brown_planks_03', 1.1, { tint: 0xc8aa88 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(wood, .08, 2.3, .08, sx * 1.3, 1.15, sz * 1, g);
   const tp = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.5, 6, 4), stdMat({ color: tarp, roughness: .9, side: THREE.DoubleSide })); tp.rotation.x = -Math.PI / 2 + .12; tp.position.y = 2.35; tp.castShadow = true;
   const pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, pa.getZ(i) + Math.sin(pa.getX(i) * 2.2) * .07); tp.geometry.computeVertexNormals(); g.add(tp);
   box(wood, 2.4, .85, .9, 0, .43, .1, g); const cols = [0xe0a82a, 0xc9372c, 0x3a8a3a, 0xe8e0d0, 0xc05a9a];
   for (let i = 0; i < 22; i++) { sph(T(cols[i % 5], { r: .6 }), .11, .09, .11, (i % 11 - 5) * .2, .95, (i < 11 ? -.18 : .22), g); }
-  addColl(x - 1.4, x + 1.4, z - 1.1, z + 1.1);
+  addColl(x - 1.1, x + 1.1, z - 1.4, z + 1.4);
 }
 function scooter(x, z, rot, col) {
   const g = grp(x, 0, z, world); g.rotation.y = rot; const b = T(col, { r: .4 }), k = T(0x1d1d20);
@@ -368,7 +368,7 @@ function bakeWorld() {
   const drop = []; world.traverse(o => { if (o.userData.drop) drop.push(o); });
   const baked = new THREE.Group(); let n = 0;
   for (const b of buckets.values()) {
-    const idx = b.list.every(o => o.geometry.index), geos = b.list.map(o => { let g = o.geometry.clone(); if (!idx && g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (b.mat.vertexColors) { const col = o.material.color, n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); } g.applyMatrix4(o.matrixWorld); return g; });
+    const idx = b.list.every(o => o.geometry.index), geos = b.list.map(o => { let g = o.geometry.clone(); if (!idx && g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!(k === 'color' && b.mat.vertexColors) && !['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (b.mat.vertexColors && !o.geometry.attributes.color) { const col = o.material.color, n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); } g.applyMatrix4(o.matrixWorld); return g; });
     const mg = mergeGeometries(geos, false); if (!mg) continue; const m = new THREE.Mesh(mg, b.mat); m.castShadow = b.c; m.receiveShadow = b.r; baked.add(m); n++;
     for (const o of b.list) drop.push(o); geos.forEach(g => g.dispose());
   }
