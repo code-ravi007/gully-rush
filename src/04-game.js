@@ -85,7 +85,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // ---------- NPC pedestrians ----------
 (function npcs() {
   const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['ritu', 'z', 6.3, -70, -14, 1.2]];
-  defs.slice(0, LOW ? 3 : MED ? 5 : 6).forEach((d, i) => {
+  // a busy bazaar: many more people on the pavements and in the lane, each on their own beat
+  const keys = ['bholu', 'kaka', 'meena', 'santu', 'bhai', 'ritu', 'gudu']; const extra = LOW ? 0 : MED ? 4 : 14;
+  for (let k = 0; k < extra; k++) { const side = k % 3 === 0 ? 0 : (k % 2 ? 1 : -1), off = side === 0 ? (hash(k * 2.3) - .5) * 4 : side * (4.4 + hash(k * 1.9) * 2.2), a = -80 + hash(k * 3.7) * 100, b = a + 30 + hash(k * 5.1) * 50;
+    defs.push([keys[k % keys.length], 'x', off, a, Math.min(b, 84), .8 + hash(k * 7.7) * .6]); }
+  defs.slice(0, LOW ? 3 : defs.length).forEach((d, i) => {
     const h = makeHuman(d[0]); h.root.visible = true; scene.add(h.root);
     NPCS.push({ h, key: d[0], axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
   });

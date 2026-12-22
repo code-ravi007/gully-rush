@@ -340,6 +340,21 @@ function updateDust(px, pz, t) { dust.position.set(Math.round(px / 30) * 30, 0, 
 // ---------- bake: merge the static world into a few chunked meshes (huge draw-call saving) ----------
 const solidCache = {};
 function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.roughness === undefined ? .8 : m.roughness) * 4); return solidCache[k] || (solidCache[k] = stdMat({ vertexColors: true, roughness: Math.round((m.roughness === undefined ? .8 : m.roughness) * 4) / 4, metalness: m.metalness > .2 ? .4 : 0 })); }
+// vertical shop signboards that stick out over the street, like the real bazaar lanes
+(function vsigns() {
+  const names = ['NOVELTY CREATION', 'CHIKAN HOUSE', 'HOTEL ROYAL', 'MEDICAL STORE', 'SHREE SAREES', 'MOBILE ZONE', 'PURI SABZI', 'JAIN CLOTH', 'STUDIO FLASH', 'AGARWAL SWEETS'], cols = ['#b8372c', '#f2f0e6', '#1f5f8a', '#e0b030', '#2e8a5a', '#f0f0f0'], mats = [];
+  names.forEach((nm, k) => { const c = document.createElement('canvas'); c.width = 96; c.height = 384; const g = c.getContext('2d'), bg = cols[k % cols.length], dark = bg === '#f2f0e6' || bg === '#f0f0f0' || bg === '#e0b030';
+    g.fillStyle = bg; g.fillRect(0, 0, 96, 384); g.strokeStyle = dark ? '#7a2a20' : '#fff'; g.lineWidth = 4; g.strokeRect(6, 6, 84, 372);
+    g.fillStyle = dark ? '#8a1f18' : '#fff'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; const ch = nm.replace(/ /g, '').split(''), st = 360 / Math.max(ch.length, 9); ch.forEach((l, n) => g.fillText(l, 48, 44 + n * st, 70));
+    for (let n = 0; n < 700; n++) { g.fillStyle = `rgba(${hash(n + k) > .5 ? 255 : 30},${hash(n + k) > .5 ? 240 : 20},${hash(n + k) > .5 ? 220 : 10},.07)`; g.fillRect(hash(n * 3.1 + k) * 96, hash(n * 5.7 + k) * 384, 2, 2); }
+    g.fillStyle = 'rgba(60,40,20,.22)'; g.fillRect(0, 0, 96, 22);   // dirt at the top
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; mats.push(stdMat({ map: t, roughness: .8, side: THREE.DoubleSide })); });
+  const sideX = RW / 2 + SW + .2; let n = 0;
+  for (const sd of [-1, 1]) for (let z = -76; z <= 76; z += 8.5 + hash(z * 1.7 + sd) * 4) { if (Math.abs(z) < 8) continue; const h = hash(z * .91 + sd * 3.3); if (h < .35) continue;
+    const m = mats[n++ % mats.length], hh = 2.8 + hash(z) * 1.2, w = 1.05, y = 2.9 + hash(z * 2) * 1.6;
+    const b = M(new THREE.BoxGeometry(w, hh, .12), m, sd * (sideX - w / 2), y + hh / 2, z, world); b.castShadow = false;
+  }
+})();
 function bakeWorld() {
   world.updateMatrixWorld(true); const buckets = new Map(), lineSeg = []; const CELL = 56;
   world.traverse(o => {
