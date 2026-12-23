@@ -51,11 +51,6 @@ function facadeTile(v) {
   g.fillStyle = 'rgba(20,16,14,.85)'; if (open || v % 2) for (let x = 90; x < 172; x += 10) g.fillRect(x, 44, 2, 104);
   // sill + shadow
   g.fillStyle = 'rgba(240,230,210,.95)'; g.fillRect(64, 162, 128, 8); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(66, 170, 124, 6);
-  // AC unit
-  if (v % 4 === 2) { g.fillStyle = '#d9d6cf'; g.fillRect(196, 70, 48, 36); g.fillStyle = '#9b9890'; g.beginPath(); g.arc(214, 88, 12, 0, 7); g.fill(); g.fillStyle = 'rgba(40,30,20,.35)'; g.fillRect(200, 106, 6, 40); }
-  // balcony with laundry
-  if (v % 3 === 1) { g.fillStyle = 'rgba(230,220,200,.95)'; g.fillRect(40, 176, 176, 10); g.fillStyle = 'rgba(30,25,22,.9)'; for (let x = 44; x < 214; x += 12) g.fillRect(x, 150, 2, 26); g.fillRect(40, 150, 176, 3);
-    const cl = ['#d9482f', '#2f7fd0', '#e8c23a', '#f2f2ea', '#c94f9a']; for (let i = 0; i < 4; i++) { g.fillStyle = cl[(v + i) % 5]; g.fillRect(48 + i * 40, 120, 28, 38); } }
   // wear
   streaks(g, 72 + hash(v) * 100, 162, 40, 3); streaks(g, 160, 40, 50, 4); noiseWear(g, 256, 212, 220, .22);
   g.fillStyle = 'rgba(60,40,30,.10)'; g.fillRect(0, 0, 256, 12);
@@ -131,41 +126,17 @@ function drawShelves(g, i, palette, med) {
     g.fillStyle = '#5a4430'; g.fillRect(26, sy, 460, 6); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(26, sy + 6, 460, 5);   // shelf plank + shadow underneath
   }
 }
-function shopTex(i, zip) {
-  const [en, hi, col] = zip ? ['ZIPDABBA DELIVERY HUB', 'डिलीवरी', '#e8461e'] : SHOPS[i % SHOPS.length];
-  const c = document.createElement('canvas'); c.width = 512; c.height = 440; const g = c.getContext('2d');
-  // opening with shelves
-  g.fillStyle = '#1b1411'; g.fillRect(20, 120, 472, 320);
-  drawInterior(g, i, en);
-  const vg = g.createLinearGradient(0, 120, 0, 440); vg.addColorStop(0, 'rgba(10,6,4,.55)'); vg.addColorStop(.5, 'rgba(30,20,12,.18)'); vg.addColorStop(1, 'rgba(30,20,12,.38)'); g.fillStyle = vg; g.fillRect(20, 120, 472, 320);
-  for (let n = 0; n < 900; n++) { g.fillStyle = `rgba(${hash(n) > .5 ? 255 : 0},${hash(n) > .5 ? 240 : 0},${hash(n) > .5 ? 220 : 0},.05)`; g.fillRect(20 + hash(n * 3.1 + i) * 472, 120 + hash(n * 5.7 + i) * 320, 2, 2); }   // film grain
-  // rolled shutter box + half shutter
-  const half = i % 3 === 0; if (half) { g.fillStyle = '#7d8088'; g.fillRect(20, 120, 472, 150); g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 124; y < 270; y += 8) g.fillRect(20, y, 472, 2); }
-  // counter
-  g.fillStyle = '#8a6a4a'; g.fillRect(20, 400, 472, 40);
-  // sign board
-  g.fillStyle = col; g.fillRect(0, 8, 512, 100); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.strokeRect(10, 16, 492, 84);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${en.length > 17 ? 33 : 40}px Arial, sans-serif`; g.fillText(en, 256, hi ? 46 : 58, 480);
-  if (hi) { g.font = 'bold 30px "Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif'; g.fillStyle = '#ffe9a8'; g.fillText(hi, 256, 82, 480); }
-  if (zip) { g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 58, 26, 0, 7); g.fill(); g.fillStyle = col; g.fillRect(36, 44, 28, 22); g.fillStyle = '#fff'; g.fillRect(40, 50, 20, 3); }
-  // hanging snack packets / garlands
-  for (let k = 0; k < 9; k++) { g.fillStyle = ['#e8c23a', '#d94a3a', '#46a05a', '#3a8ad0'][(k + i) % 4]; g.fillRect(40 + k * 50, 116, 22, 36); }
-  // weathering: paint flaking, rust, dirt, rain streaks
-  noiseWear(g, 512, 440, 500, .32); for (let k = 0; k < 8; k++) streaks(g, 20 + hash(k + i) * 470, 100, 60 + hash(k) * 60, 4 + hash(k + 3) * 5);
-  g.fillStyle = 'rgba(40,30,20,.22)'; g.fillRect(0, 108, 512, 8);
-  for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(210,200,180,.5)'; g.beginPath(); g.ellipse(hash(k) * 512, 8 + hash(k + 20) * 96, 3 + hash(k + 40) * 8, 2 + hash(k + 50) * 4, 0, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-const shopMats = []; function shopMat(i, zip) { const k = zip ? 'z' : i % SHOPS.length; return shopMats[k] || (shopMats[k] = stdMat({ map: shopTex(i, zip), roughness: .85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); }
-
 // ---------- buildings ----------
 const wallCache = {}; function wallMat(a, b) { const k = a + '_' + b; if (!wallCache[k]) { const m = plasterM[a].clone(); m.color.setHex(WALLTINT[b]); wallCache[k] = m; } return wallCache[k]; }
 // face = outward normal direction of the street-facing facade: '+x' '-x' '+z' '-z'
+let SHOP_N = 0; // running number so neighbours never repeat a trade
 function building(x0, z0, w, d, floors, face, opt) {
   opt = opt || {}; const h = floors * 3.3 + .3, i = Math.floor(hash(x0 * 7.1 + z0 * 3.3) * 1000);
-  const geo = new THREE.BoxGeometry(w, h, d); metreUV(geo, 3);
-  const body = new THREE.Mesh(geo, wallMat(i % plasterM.length, (i >> 2) % WALLTINT.length));
-  body.position.set(x0 + w / 2, h / 2, z0 + d / 2); body.castShadow = body.receiveShadow = true; world.add(body);
+  const wm = wallMat(i % plasterM.length, (i >> 2) % WALLTINT.length), sx = face === '+x' ? 1 : face === '-x' ? -1 : 0, sz = face === '+z' ? 1 : face === '-z' ? -1 : 0, SHOP_H = 2.85, SD = KIT.DEPTH;
+  const part = (a0, a1, b0, b1, y0, y1, cast) => { const g = new THREE.BoxGeometry(a1 - a0, y1 - y0, b1 - b0); metreUV(g, 3); const m = new THREE.Mesh(g, wm); m.position.set((a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2); m.castShadow = cast !== false; m.receiveShadow = true; world.add(m); return m; };
+  const body = part(x0, x0 + w, z0, z0 + d, SHOP_H, h); // upper floors; the ground floor is set back so the shops are real rooms
+  part(x0 + (sx < 0 ? SD : 0), x0 + w - (sx > 0 ? SD : 0), z0 + (sz < 0 ? SD : 0), z0 + d - (sz > 0 ? SD : 0), 0, SHOP_H);
+  if (sx) for (const q of [z0, z0 + d - .1]) { const a = sx > 0 ? x0 + w - SD : x0; part(a, a + SD, q, q + .1, 0, SHOP_H); } else for (const q of [x0, x0 + w - .1]) { const a = sz > 0 ? z0 + d - SD : z0; part(q, q + .1, a, a + SD, 0, SHOP_H); }
   addColl(x0, x0 + w, z0, z0 + d);
   const cx = x0 + w / 2, cz = z0 + d / 2, rot = { '+x': Math.PI / 2, '-x': -Math.PI / 2, '+z': 0, '-z': Math.PI }[face];
   const fw = (face === '+x' || face === '-x') ? d : w, off = (face === '+x' || face === '-x') ? w / 2 : d / 2;
@@ -180,14 +151,13 @@ function building(x0, z0, w, d, floors, face, opt) {
       const tx = face === '+x' || face === '-x' ? 0 : along, tz = face === '+x' || face === '-x' ? along : 0;
       m.position.set(cx + nx * (off + .02) + tx, 3.6 + fl * 3.3 / 2, cz + nz * (off + .02) + tz); m.rotation.y = rot; world.add(m);
     }
-    // ground floor shop
-    const sm = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 440 / 512), shopMat(i + b * 5, opt.zip && b === 0));
+    // ground floor shop + balconies, sunshades, pipes (written into the merged kit buffers)
     const tx = face === '+x' || face === '-x' ? 0 : along, tz = face === '+x' || face === '-x' ? along : 0;
-    sm.position.set(cx + nx * (off + .03) + tx, bw * 440 / 512 / 2, cz + nz * (off + .03) + tz); sm.rotation.y = rot; world.add(sm);
+    KIT.frame(cx + nx * off + tx, cz + nz * off + tz, rot); KIT.shop(bw, SHOP_N++ * 5, i * 7 + b * 3, { zip: opt.zip && b === 0 }); if (fl > 0) KIT.facade(bw, fl, i + b * 5, (i + b * 3) % 8);
     // awning (cloth) on some shops
-    if (hash(i + b * 2.2) > .45) {
+    if (hash(i + b * 2.2) > .68) {
       const aw = new THREE.Mesh(new THREE.BoxGeometry(bw * .92, .06, 1.3), T([0xc9372c, 0x2f6fb0, 0xe0a82a, 0x2e8a5a][(i + b) % 4], { r: .95 }));
-      aw.position.set(cx + nx * (off + .65) + tx, 3.05, cz + nz * (off + .65) + tz); aw.rotation.y = rot; aw.rotation.x = .0; aw.castShadow = true; world.add(aw);
+      aw.position.set(cx + nx * (off + .75) + tx, 3.62, cz + nz * (off + .65) + tz); aw.rotation.y = rot; aw.rotation.x = .0; aw.castShadow = true; world.add(aw);
       // tilt toward street
       aw.rotateX(.18);
     }
@@ -228,7 +198,8 @@ function building(x0, z0, w, d, floors, face, opt) {
   const wall = photoMat('brick_wall_005', 3, { tint: 0xe0b9a0 });
   const bw = (x0, x1, z0, z1, hh) => { const g = new THREE.BoxGeometry(Math.abs(x1 - x0), hh, Math.abs(z1 - z0)); metreUV(g, 3); const m = new THREE.Mesh(g, wall); m.position.set((x0 + x1) / 2, hh / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; world.add(m); addColl(x0, x1, z0, z1); };
   bw(20, 21, -60, -10, 1.6); bw(21, 64, -60.5, -59.5, 3.2); bw(64, 65, -60, -10, 3.2); bw(21, 34, -10.5, -9.5, 1.4); bw(50, 64, -10.5, -9.5, 1.4);
-  for (const s of [-1, 1]) building(s === 1 ? 22 : 22, -75, 40, 14, 4, '+z');
+  building(22, -75, 40, 14, 4, '+z');
+  KIT.flush();
 })();
 
 // ---------- props ----------
@@ -275,7 +246,7 @@ function autoRick(x, z, rot, col) {
 }
 function cart(x, z, rot, fruit) {
   const g = grp(x, 0, z, world); g.rotation.y = rot; const wood = photoMat('brown_planks_03', 1.1, { tint: 0xd8c0a0 });
-  box(wood, 1.5, .12, 2.4, 0, .75, 0, g); for (const s of [-1, 1]) { const w = M(new THREE.CylinderGeometry(.38, .38, .08, 14), T(0x2a2622), s * .8, .38, .5, g); w.rotation.z = Math.PI / 2; box(wood, .08, .3, 2.4, s * .7, .9, 0, g); }
+  box(wood, 1.5, .12, 2.4, 0, .75, 0, g); for (const s of [-1, 1]) { const tw = M(new THREE.TorusGeometry(.35, .035, LOW ? 4 : 6, LOW ? 12 : 20), T(0x242220, { r: .9 }), s * .82, .38, .5, g); tw.rotation.y = Math.PI / 2; const hub = M(new THREE.CylinderGeometry(.05, .05, .1, 8), T(0x8a8a88, { r: .4 }), s * .82, .38, .5, g); hub.rotation.z = Math.PI / 2; for (let k = 0; k < 5; k++) { const sp = box(T(0x9a9890, { r: .5 }), .014, .68, .014, s * .82, .38, .5, g); sp.rotation.x = k * Math.PI / 5; } box(wood, .08, .3, 2.4, s * .7, .9, 0, g); }
   box(wood, 1.4, .3, .08, 0, .9, 1.2, g); box(wood, 1.4, .3, .08, 0, .9, -1.2, g);
   const cols = fruit === 0 ? [0xe8741a, 0xd9402a] : fruit === 1 ? [0xd22b25, 0x4a9a3a] : [0xe6c230, 0x3a8a3a];
   for (let i = 0; i < 38; i++) { const s = sph(T(cols[i % cols.length], { r: .55 }), .12, .12, .12, (hash(i + x) - .5) * 1.2, .98 + hash(i * 2) * .22, (hash(i + 30 + z) - .5) * 2.0, g); }
@@ -384,7 +355,7 @@ function bakeWorld() {
   world.updateMatrixWorld(true); const buckets = new Map(), lineSeg = []; const CELL = 56;
   world.traverse(o => {
     if (o.isLine && !o.isLineSegments) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count - 1; i++) lineSeg.push(a.getX(i), a.getY(i), a.getZ(i), a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)); o.userData.drop = 1; return; }
-    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return; const g = o.geometry; if (!g.attributes.uv || !g.attributes.normal) return;
+    if (!o.isMesh || o.userData.keep || o.isInstancedMesh || Array.isArray(o.material)) return; const g = o.geometry; if (!g.attributes.uv || !g.attributes.normal) return;
     const e = o.matrixWorld.elements; let m = o.material, solid = false;
     if (!m.map && !m.normalMap && !m.transparent && !(m.emissive && m.emissive.getHex() > 0)) { solid = true; m = solidMat(m); }
     const key = m.uuid + '|' + Math.floor(e[12] / CELL) + '|' + Math.floor(e[14] / CELL) + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);

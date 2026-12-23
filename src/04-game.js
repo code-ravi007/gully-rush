@@ -87,16 +87,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 (function npcs() {
   const defs = [['bholu', 'x', 6.2, -70, 70, 1.25], ['kaka', 'x', -6.4, 10, 80, 1.1], ['meena', 'x', 6.6, 10, 60, 1.0], ['santu', 'x', -6.0, -80, -14, 1.3], ['bhai', 'z', -6.3, 12, 70, 1.4], ['ritu', 'z', 6.3, -70, -14, 1.2]];
   // a busy bazaar: many more people on the pavements and in the lane, each on their own beat
-  const keys = ['bholu', 'kaka', 'meena', 'santu', 'bhai', 'ritu', 'gudu']; const extra = LOW ? 0 : MED ? 4 : 14;
+  const keys = ['bholu', 'kaka', 'meena', 'santu', 'bhai', 'ritu']; const extra = LOW ? 0 : MED ? 5 : 18;
   for (let k = 0; k < extra; k++) { const side = k % 3 === 0 ? 0 : (k % 2 ? 1 : -1), off = side === 0 ? (hash(k * 2.3) - .5) * 4 : side * (4.4 + hash(k * 1.9) * 2.2), a = -80 + hash(k * 3.7) * 100, b = a + 30 + hash(k * 5.1) * 50;
     defs.push([keys[k % keys.length], 'x', off, a, Math.min(b, 84), .8 + hash(k * 7.7) * .6]); }
   defs.slice(0, LOW ? 3 : defs.length).forEach((d, i) => {
     const h = makeHuman(d[0]); h.root.visible = true; scene.add(h.root);
     NPCS.push({ h, key: d[0], axis: d[1], off: d[2], a: d[3], b: d[4], t: hash(i) * (d[4] - d[3]), dir: i % 2 ? 1 : -1, sp: d[5], wait: 0, i });
   });
+  // shopkeepers behind their counters and customers at the front, on the streets the player walks most
+  const open = KIT.spots.filter(q => !q.shut && !/SALON|CYCLE/.test(q.en) && Math.abs(q.x) < 60 && Math.abs(q.z) < 82), want = LOW ? 5 : MED ? 10 : 20, step = Math.max(1, open.length / want);
+  for (let k = 0; k < want; k++) { const q = open[Math.floor(k * step)]; if (!q) break; const nx = Math.sin(q.rot), nz = Math.cos(q.rot), rx = Math.cos(q.rot), rz = -Math.sin(q.rot), side = (hash(k * 3.3) - .5) * 1.4;
+    const put = (key, v, y, face, u) => { const h = makeHuman(key); scene.add(h.root); NPCS.push({ h, key, still: 1, x: q.x + nx * v + rx * u, z: q.z + nz * v + rz * u, y, face, sp: 0, i: 100 + NPCS.length }); };
+    put(['bhai', 'kaka', 'santu', 'bholu'][k % 4], -1.35, .2, q.rot + Math.PI, side); if (!LOW && k % 2 === 0) put(['ritu', 'meena', 'bholu', 'santu', 'kaka'][k % 5], .8, .12, q.rot + (hash(k) - .5) * .7, side * .6); }
 })();
 function updateNPCs(dt) {
+  KIT.cull(P.x, P.z);
   for (const n of NPCS) {
+    if (n.still) { const near = Math.hypot(n.x - P.x, n.z - P.z) < (LOW ? 20 : 34); n.h.root.visible = near; if (near) { n.h.root.position.set(n.x, n.y, n.z); n.h.root.rotation.y = n.face; n.h.animate(dt, 'idle', {}, 0); } continue; }
     let sp = n.sp;
     if (n.wait > 0) { n.wait -= dt; sp = 0; } else { n.t += n.dir * n.sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
     let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
