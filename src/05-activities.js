@@ -220,8 +220,8 @@ function swapPeople() {
   if (window.__g) window.__g.hero = hero;
 }
 const q = k => /[?&]old(veh|props)/.test(location.search) ? null : k;
-Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load(), q(1) && loadProp('tuk', { length: 2.7, lod: 1 }).then(p => window.TUK = p).catch(e => { console.warn('tuk', e); return RB.loadRick(); }), q(1) && loadProp('paan', { length: 2.4 }).then(p => window.PAAN = p).catch(e => console.warn('paan', e))]).then(() => {
-  setTimeout(() => { try { swapPeople(); } catch (e) { console.warn('swapPeople', e); RB.ok = false; } const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
+Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load(), !Q.has('noscans') && SCAN.load().catch(e => console.warn('street props', e)), q(1) && loadProp('tuk', { length: 2.7, lod: 1 }).then(p => window.TUK = p).catch(e => { console.warn('tuk', e); return RB.loadRick(); }), q(1) && loadProp('paan', { length: 2.4 }).then(p => window.PAAN = p).catch(e => console.warn('paan', e))]).then(() => {
+  setTimeout(() => { try { swapPeople(); } catch (e) { console.warn('swapPeople', e); RB.ok = false; } SCAN.bazaar(); const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
 });
 if (MANUAL) {
   window.__g = { THREE, G, P, hero, CAM, camera, scene, renderer, ACTIVITIES, startActivity, tick(dt) { update(dt); }, ticks(n, dt) { for (let i = 0; i < n; i++) update(dt || 1 / 30); }, render() { renderer.render(scene, camera); }, tp(x, z, yaw) { P.x = x; P.z = z; CAM.yaw = yaw || 0; CAM.x = x; CAM.z = z + 5; hero.root.position.set(x, 0, z); }, keys, COLL, NPCS, actAPI, PHYS, groundY };

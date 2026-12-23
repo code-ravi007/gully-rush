@@ -72,6 +72,7 @@ function credits(fromPause) {
   <p><b>Models (CC BY 4.0):</b> "Autorikshaw - Indian Tuk Tuk" by bhagathartworks (sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d) and "Indian street shop" by nayan pachori (sketchfab.com/3d-models/indian-street-shop-a7476a895cb841709ccbd5d9d8b96f36), both on Sketchfab, licensed under Creative Commons Attribution. Resized and compressed for the game.</p>
   <p><b>India map:</b> outline from Natural Earth (naturalearthdata.com), India point of view, public domain, simplified. For play only, not for navigation or legal use.</p>
   <p><b>People and animals:</b> avatars, animals and motion-capture clips from the Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), MIT licence, Copyright (c) 2020 Microsoft. Textures were resized and one jacket logo was painted out. The characters in this game are fictional.</p>
+  <p><b>Street props:</b> chair, stools, bench, crate, box, tyre, pots, jerrycan and utility box from photo-textured Poly Haven models (polyhaven.com), CC0, simplified.</p>
   <p><b>Libraries:</b> three.js r160 (MIT, text below) and cannon-es physics (MIT, Copyright (c) 2015 cannon.js authors and Pedro Sousa).</p><pre>The MIT License
 
 Copyright © 2010-2023 three.js authors

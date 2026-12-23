@@ -110,6 +110,6 @@ function box(mat, w, h, d, x, y, z, parent, ol) { const geo = new THREE.BoxGeome
 function grp(x, y, z, parent) { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); if (parent) parent.add(g); return g; }
 
 // things that are only drawn within `r` metres of the player (measured to the edge of the mesh)
-const NEAR = []; function nearOnly(m, r) { m.geometry.computeBoundingSphere(); NEAR.push([m, m.geometry.boundingSphere, r]); }
+const NEAR = []; function nearOnly(m, r) { m.geometry.computeBoundingSphere(); m.visible = false; NEAR.push([m, m.geometry.boundingSphere, r]); }
 const nearObj = (o, r) => NEAR.push([o, { center: o.position, radius: 0 }, r]);
 function cullNear(x, z) { for (let i = NEAR.length; i--;) { const [m, s, r] = NEAR[i]; if (m.userData.gone) { NEAR.splice(i, 1); continue; } m.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < r; } }

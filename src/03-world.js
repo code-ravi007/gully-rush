@@ -372,7 +372,7 @@ function bakeWorld() {
   const baked = new THREE.Group(); let n = 0;
   for (const b of buckets.values()) {
     const idx = b.list.every(o => o.geometry.index), geos = b.list.map(o => { let g = o.geometry.clone(); if (!idx && g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!(k === 'color' && b.mat.vertexColors) && !['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (b.mat.vertexColors && !o.geometry.attributes.color) { const col = o.material.color, n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); } g.applyMatrix4(o.matrixWorld); return g; });
-    const mg = mergeGeometries(geos, false); if (!mg) continue; const m = new THREE.Mesh(mg, b.mat); m.castShadow = b.c; m.receiveShadow = b.r; baked.add(m); n++; if (b.near) nearOnly(m, 18);
+    const mg = mergeGeometries(geos, false); if (!mg) continue; const m = new THREE.Mesh(mg, b.mat); m.castShadow = b.c; m.receiveShadow = b.r; baked.add(m); n++; if (b.near) nearOnly(m, 15);
     for (const o of b.list) drop.push(o); geos.forEach(g => g.dispose());
   }
   for (const o of drop) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.isLine) o.geometry.dispose(); }
