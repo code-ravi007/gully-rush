@@ -53,18 +53,18 @@ function safety(after) {
 }
 function settings(fromPause) {
   modal(`<h2>Settings</h2>${toggleRow('sRe', 'Reduce effects', 'No flashes, camera sway or dust motes', S.reduce)}${toggleRow('sSnd', 'Sound', 'Generated in your browser', S.sound)}
-  <div class="tog"><div>Graphics quality<small>Now: ${TIER.toUpperCase()}${store.get('quality', 'auto') === 'auto' ? ' (auto)' : ''}. Use Low on older computers and phones.</small></div><button class="btn alt sm" id="sQ">${store.get('quality', 'auto')}</button></div>
+  <div class="tog"><div>Graphics<small>How detailed the city looks. Lower is smoother.</small></div><button class="btn alt sm" id="sQ">${GFX.label()}</button></div>
   <div class="row" style="justify-content:center"><button class="btn alt sm" id="sSafe">Safety notes</button><button class="btn alt sm" id="sClr">Erase saved data</button></div>
   <div class="row" style="justify-content:center"><button class="btn" id="sBack">Back</button></div>`, { noClose: 1 });
   $('sRe').onclick = e => { S.reduce = !S.reduce; store.set('reduce', S.reduce); e.currentTarget.classList.toggle('on', S.reduce); };
   $('sSnd').onclick = e => { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; e.currentTarget.classList.toggle('on', S.sound); };
-  $('sQ').onclick = () => { const o = ['auto', 'low', 'med', 'high'], c = store.get('quality', 'auto'); store.set('quality', o[(o.indexOf(c) + 1) % 4]); location.reload(); };
+  $('sQ').onclick = () => GFX.open(() => settings(fromPause));
   $('sSafe').onclick = () => safety(() => settings(fromPause));
   $('sClr').onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith('ggr_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} S.coins = 0; S.best = {}; $('coinN').textContent = 0; $('sClr').textContent = 'Erased'; };
   $('sBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); };
 }
-function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mCity">City map</button><button class="btn alt sm" id="mIndia">India map</button><button class="btn alt sm" id="mAlb">Photo album</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
-  $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mCity').onclick = () => { closeModal(); G.paused = false; openMap(); }; $('mIndia').onclick = () => { closeModal(); indiaMap(true); }; $('mAlb').onclick = () => PHOTOS.show(pauseMenu); $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
+function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mCity">City map</button><button class="btn alt sm" id="mIndia">India map</button><button class="btn alt sm" id="mAlb">Photo album</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mGfx">Graphics</button><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
+  $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mCity').onclick = () => { closeModal(); G.paused = false; openMap(); }; $('mIndia').onclick = () => { closeModal(); indiaMap(true); }; $('mAlb').onclick = () => PHOTOS.show(pauseMenu); $('mGfx').onclick = () => GFX.open(pauseMenu); $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
 function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b> or tap the small map: open the city map. Tap a place on it to get a route.</li><li><b>N</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
 function credits(fromPause) {
   modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, every shop name, sign, character and company in it (including ZipDabba) are fictional. Delhi here is a small, simplified version made for play, inspired by the real city; it is not an accurate map or a copy of real buildings or businesses. Any resemblance to real people, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
@@ -101,16 +101,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     const put = (key, v, y, face, u) => { const h = makeHuman(key); scene.add(h.root); NPCS.push({ h, key, still: 1, x: q.x + nx * v + rx * u, z: q.z + nz * v + rz * u, y, face, sp: 0, i: 100 + NPCS.length }); };
     put(['bhai', 'kaka', 'santu', 'bholu'][k % 4], -1.35, .2, q.rot + Math.PI, side); if (!LOW && k % 2 === 0) put(['ritu', 'meena', 'bholu', 'santu', 'kaka'][k % 5], .8, .12, q.rot + (hash(k) - .5) * .7, side * .6); }
 })();
+const inView = (x, z) => { const dx = x - CAM.x, dz = z - CAM.z, d = Math.hypot(dx, dz); return d < 6 || (-dx * Math.sin(CAM.yaw) - dz * Math.cos(CAM.yaw)) > d * .25; }; // people behind the camera hold their pose
 function updateNPCs(dt) {
-  KIT.cull(P.x, P.z);
+  KIT.cull(P.x, P.z); cullNear(P.x, P.z);
   for (const n of NPCS) {
-    if (n.still) { const near = Math.hypot(n.x - P.x, n.z - P.z) < (LOW ? 20 : 34); n.h.root.visible = near; if (near) { n.h.root.position.set(n.x, n.y, n.z); n.h.root.rotation.y = n.face; n.h.animate(dt, 'idle', {}, 0); } continue; }
+    if (n.still) { const near = Math.hypot(n.x - P.x, n.z - P.z) < (LOW ? 20 : 34); n.h.root.visible = near; if (near && inView(n.x, n.z)) { n.h.root.position.set(n.x, n.y, n.z); n.h.root.rotation.y = n.face; n.h.animate(dt, 'idle', {}, 0); } continue; }
     let sp = n.sp;
     if (n.wait > 0) { n.wait -= dt; sp = 0; } else { n.t += n.dir * n.sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
     let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (n.axis === 'x') { x = n.off; z = n.t; }
     n.h.root.position.set(x, groundY(x, z), z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
-    const far = Math.hypot(x - P.x, z - P.z); n.h.root.visible = far < (LOW ? 38 : 60); if (n.h.root.visible) n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
+    const far = Math.hypot(x - P.x, z - P.z); n.h.root.visible = far < (GFX.E.few ? 24 : LOW ? 38 : 60); if (n.h.root.visible && inView(x, z)) n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
   }
 }
 
@@ -328,10 +329,10 @@ $('jumpBtn').onclick = () => { P.jumpBuf = .15; if (G.act && G.act.input) G.act.
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; qeLoop(dt); update(dt); renderer.render(scene, camera); }
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); GFX.watch((now - last) / 1000); last = now; qeLoop(dt); update(dt); renderer.render(scene, camera); }
 function begin() {
   G.loaded = true; G.mode = 'free'; $('loading').classList.add('hidden'); $('coinN').textContent = S.coins; $('hud').classList.remove('hidden');
-  CAM.yaw = 0; CAM.x = P.x; CAM.z = P.z + 5; CAM.y = 3; if (PICK.open) { G.paused = true; return; } if (!S.warned) safety();
+  CAM.yaw = 0; GFX.restore(); CAM.x = P.x; CAM.z = P.z + 5; CAM.y = 3; if (PICK.open) { G.paused = true; return; } if (!S.warned) safety();
 }
 $('hud').classList.add('hidden');
 G.begin = begin;

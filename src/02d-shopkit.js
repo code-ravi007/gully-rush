@@ -2,7 +2,7 @@
    facade parts (sunshades, balconies, pipes, AC units, laundry). Everything samples one painted atlas and is written straight
    into merged buffers per street block, so a whole block of shops costs two or three draw calls. */
 const KIT = (() => {
-  const S = LOW ? 1024 : 2048, K = S / 2048, CELL = 28, DEPTH = 2.3, bufs = new Map();
+  const S = LOW ? 1024 : 2048, K = S / 2048, CELL = LOW ? 60 : 28, DEPTH = 2.3, bufs = new Map();
   const cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'); cx.scale(K, K);
   // atlas layout (2048 units): signs 4x4 of 512x136 | room back walls 4x3 of 512x320 | 64 tiles of 128
   const signR = i => [i % 4 * 512, Math.floor(i / 4) * 136, 512, 136], backR = i => [i % 4 * 512, 544 + Math.floor(i / 4) * 320, 512, 320], tileR = i => [i % 16 * 128, 1504 + Math.floor(i / 16) * 128, 128, 128];
@@ -54,9 +54,10 @@ const KIT = (() => {
     const o = { map: tex, vertexColors: true, side: THREE.FrontSide }; if (k === 'cut') { o.alphaTest = .45; o.side = THREE.DoubleSide; } if (k === 'int') { o.emissive = new THREE.Color(0xffe2b8); o.emissiveMap = tex; o.emissiveIntensity = LOW ? .3 : .1; } if (!LOW) { o.roughness = .82; o.metalness = 0; }
     return mats[k] = LOW ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial(o); }
   // ----- geometry writer in a local frame: u = along the facade, y = up, v = out towards the street -----
-  let F = null, one = false; const col = new THREE.Color();
-  function frame(x, z, rot) { F = { x, z, c: Math.cos(rot), s: Math.sin(rot), key: one ? '' : Math.floor(x / CELL) + '|' + Math.floor(z / CELL) }; }
-  function buf(k) { const id = k + '|' + F.key; let b = bufs.get(id); if (!b) bufs.set(id, b = { k, p: [], n: [], t: [], c: [], i: [] }); return b; }
+  let F = null, one = false, fine = false; const col = new THREE.Color();
+  function frame(x, z, rot) { fine = false; F = { x, z, c: Math.cos(rot), s: Math.sin(rot), key: one ? '' : Math.floor(x / CELL) + '|' + Math.floor(z / CELL) }; }
+  // on Low, stock and shop rooms (`fine`) go into small cells of their own that are only drawn close by
+  function buf(k) { const near = fine || (LOW && k === 'int'); if (LOW && k === 'int') k = 'ext'; const id = k + '|' + (near ? 'n' + Math.floor(F.x / 40) + '|' + Math.floor(F.z / 40) : F.key); let b = bufs.get(id); if (!b) bufs.set(id, b = { k, near, p: [], n: [], t: [], c: [], i: [] }); return b; }
   function quad(k, a, b, c, d, n, uv, hex, sh) { // corners: bottom-left, bottom-right, top-right, top-left (counter-clockwise from outside); sh = [bottom, top] shading
     const B = buf(k), o = B.p.length / 3; col.setHex(hex === undefined ? 0xffffff : hex); const s0 = sh ? sh[0] : 1, s1 = sh ? sh[1] : 1;
     [a, b, c, d].forEach((q, j) => { B.p.push(F.x + q[0] * F.c + q[2] * F.s, q[1], F.z - q[0] * F.s + q[2] * F.c); B.n.push(n[0] * F.c + n[2] * F.s, n[1], -n[0] * F.s + n[2] * F.c); const s = j < 2 ? s0 : s1; B.c.push(col.r * s, col.g * s, col.b * s); });
@@ -78,7 +79,7 @@ const KIT = (() => {
   function sackOf(u, v, y, hex, sd) { cyl('ext', u, y, v, .23, .4 + H(sd, 1) * .1, sd % 2 ? U.jute : U.sack, 0xffffff, LOW ? 6 : 9, .26, [U.grain, hex, .12]); }
   function strips(w, y, v, sd) { const n = LOW ? 5 : 9; for (let j = 0; j < n; j++) { if (H(sd, j) < .2) continue; const u = -w / 2 + .35 + j * (w - .7) / (n - 1), g = goods(H(sd, j + 40) * GN), m = 2 + Math.floor(H(sd, j + 9) * 3); for (let q = 0; q < m; q++) bx('ext', u, y - .17 * (q + 1), v + H(j, q) * .02, .13, .16, .035, g, undefined, 'flr'); } } // packet strips hung from the lintel
   const spots = [], rooms = []; // shop rooms are hidden when far away, where haze covers them anyway
-  function cull(x, z) { const R = LOW ? 42 : 85; for (const m of rooms) { const c = m.geometry.boundingSphere; m.visible = Math.hypot(c.center.x - x, c.center.z - z) < R + 14; } }
+  function cull(x, z) { const R = LOW ? 26 : 85; for (const m of rooms) { const c = m.geometry.boundingSphere; m.visible = Math.hypot(c.center.x - x, c.center.z - z) < R + 14; } }
   function spill(w, sd, shut) { // stock, crates, stools and boards that spread onto the pavement in front of the shop
     const q = H(sd, 21), e = w / 2 - .45, sx = sd % 2 ? 1 : -1, y = .12;
     if (q < .22) { for (let j = 0; j < 3; j++) { const u = sx * (e - j * .42), h = .22 + (j % 2) * .22; bx('ext', u, y, .62, .4, h, .5, U.wood, 0xe0c49a, 'flrt'); for (let k = 0; k < (LOW ? 4 : 9); k++) ball('ext', u + (k % 3 - 1) * .12, y + h + .03 + (k > 7 ? .06 : 0), .5 + Math.floor(k / 3) * .13, .066, [0xd8542a, 0x6f9a34, 0xe6b52e, 0xa82c3a, 0x5a2e52][(sd + j) % 5]); } }
@@ -96,7 +97,9 @@ const KIT = (() => {
     for (const sx of [-1, 1]) bx('ext', sx * (w / 2 - .06), 0, -.04, .16, 2.78, .2, U.plaster, [0xcfc3ae, 0xb9c4c0, 0xd8b99a][sd % 3], 'flrk'); // pillars
     bx('ext', 0, 0, -.1 + .2, w - .1, fl, .34, U.floor, 0xb5aa9a, 'ft'); // threshold step
     const ribs = (y0, y1) => { const nx = LOW ? 2 : 3, wd = (w - .24) / nx, c = [0xffffff, 0x9fc0cc, 0xd9b38a, 0xa9c49a][Math.floor(H(sd, 6) * 4)]; let y = y1; while (y > y0 + .01) { const hh = Math.min(.9, y - y0); for (let j = 0; j < nx; j++) { const uv = uvT(U.shutter), v0 = uv[3] - (uv[3] - uv[1]) * hh / .9; quad('ext', [-w / 2 + .12 + j * wd, y - hh, -.06], [-w / 2 + .12 + (j + 1) * wd, y - hh, -.06], [-w / 2 + .12 + (j + 1) * wd, y, -.06], [-w / 2 + .12 + j * wd, y, -.06], [0, 0, 1], [uv[0], v0, uv[2], uv[3]], c, y1 - y < .1 ? [1, .6] : undefined); } y -= hh; } bx('ext', 0, y0, -.05, w - .22, .07, .06, U.metal, 0x5c5c5c, 'ftb'); };
-    if (!one) spots.push({ x: F.x, z: F.z, rot: Math.atan2(F.s, F.c), shut, en }); spill(w, sd, shut);
+    if (!one) spots.push({ x: F.x, z: F.z, rot: Math.atan2(F.s, F.c), shut, en });
+    if (LOW && !shut) quad('ext', [-hw, fl, .02 - D], [hw, fl, .02 - D], [hw, top + .1, .02 - D], [-hw, top + .1, .02 - D], [0, 0, 1], uvOf(backR(s)), 0xb8ae9e, [.5, .8]); // what is left of the room from far away
+    fine = LOW; spill(w, sd, shut); fine = LOW && !shut;
     if (shut) { ribs(fl, top + .06); for (const sx of [-1, 1]) bx('ext', sx * .7, fl + .03, 0, .1, .12, .06, U.metal, 0x8a6a2a); if (H(sd, 8) > .4) { bx('ext', -.6, fl, .3, .5, .38, .36, U.carton); bx('ext', -.55, fl + .38, .3, .42, .3, .32, U.carton, 0xe6d6bc); } return; }
     // the room: back wall photo-wall of stock, side walls, floor, ceiling, rolled shutter drum
     quad(I, [-hw, fl, .05 - D], [hw, fl, .05 - D], [hw, top + .1, .05 - D], [-hw, top + .1, .05 - D], [0, 0, 1], uvOf(backR(s)), 0xe8dcc8, [.5, .85]);
@@ -141,7 +144,7 @@ const KIT = (() => {
   const collect = on => { one = on; };
   function flushTo(group) { for (const b of bufs.values()) group.add(meshOf(b)); bufs.clear(); }
   function kerb(x0, z0, x1, z1, nx, nz) { if ((x1 - x0) * nz - (z1 - z0) * nx < 0) [x0, z0, x1, z1] = [x1, z1, x0, z0]; const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 8)); F = { x: 0, z: 0, c: 1, s: 0, key: one ? '' : 'k' }; for (let k = 0; k < n; k++) { const a = k / n, b = (k + 1) / n, l = L / n / 8 * .25; quad('ext', [lerp(x0, x1, a), 0, lerp(z0, z1, a)], [lerp(x0, x1, b), 0, lerp(z0, z1, b)], [lerp(x0, x1, b), .13, lerp(z0, z1, b)], [lerp(x0, x1, a), .13, lerp(z0, z1, a)], [nx, 0, nz], [.01, 4 / 2048, .01 + l, 28 / 2048], 0xffffff); } }
-  function meshOf(b) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat(b.k)); m.castShadow = b.k !== 'int' && !LOW; m.receiveShadow = true; m.userData.keep = 1; m.userData.room = b.k === 'int'; return m; }
-  function flush() { for (const b of bufs.values()) { const m = meshOf(b); world.add(m); if (b.k === 'int') { m.geometry.computeBoundingSphere(); rooms.push(m); } } bufs.clear(); }
+  function meshOf(b) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat(b.k)); m.castShadow = b.k !== 'int' && !LOW; m.receiveShadow = true; m.userData.keep = 1; m.userData.room = b.k === 'int'; if (b.near) nearOnly(m, 16); return m; }
+  function flush() { for (const b of bufs.values()) { const m = meshOf(b); world.add(m); if (b.k === 'int' && !LOW) { m.geometry.computeBoundingSphere(); rooms.push(m); } } bufs.clear(); }
   return { spots, cull, shopFlat, collect, flushTo, kerb, mat, PAL, frame, shop, facade, flush, bx, cyl, ball, quad, uvT, goods, U, DEPTH, get canvas() { return cv; } };
 })();

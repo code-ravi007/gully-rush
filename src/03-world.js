@@ -8,7 +8,9 @@ const world = new THREE.Group(); scene.add(world);
 function addColl(x0, x1, z0, z1) { COLL.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }); }
 const RW = 10, SW = 3.2, CROSS = 8;           // main road width, sidewalk width, cross road width
 const asphalt = photoMat('asphalt_02', 5, { tint: 0xdccaa8 }), paving = photoMat('concrete_pavement_02', 3, { tint: 0xe8ddd0 }), dirtM = photoMat('dirt', 4, { tint: 0xe6c9a4 });
-const plasterM = ['grey_plaster_02', 'damaged_plaster', 'clay_plaster', 'blue_plaster_weathered', 'concrete_wall_007', 'brick_wall_005'].map(n => photoMat(n, 3));
+// Low paints three wall photos to stand in for six: [photo, colour that brings it to the look of the original]
+const PLASTER_LOW = [['grey_plaster_02', [1, 1, 1], 0], ['damaged_plaster', [1, 1, 1], 1], ['grey_plaster_02', [.62, .46, .29], 0], ['damaged_plaster', [.81, 1.62, 2.02], 1], ['grey_plaster_02', [.93, 1.01, 1.03], 0], ['brick_wall_005', [1, 1, 1], 5]];
+const plasterM = ['grey_plaster_02', 'damaged_plaster', 'clay_plaster', 'blue_plaster_weathered', 'concrete_wall_007', 'brick_wall_005'].map((n, i) => photoMat(LOW ? PLASTER_LOW[i][0] : n, 3));
 const WALLTINT = [0xf1d9b8, 0xe9b9a0, 0xc8d6c4, 0xf4e6a8, 0xd6c0e0, 0xf0c27a, 0xbfd9e6, 0xe7a9a0, 0xffffff, 0xe2cfb0];
 function plane(w, d, mat, x, z, y, rep) {
   const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); metreUV(g, rep || 4);
@@ -54,9 +56,11 @@ function facadeTile(v) {
   // wear
   streaks(g, 72 + hash(v) * 100, 162, 40, 3); streaks(g, 160, 40, 50, 4); noiseWear(g, 256, 212, 220, .22);
   g.fillStyle = 'rgba(60,40,30,.10)'; g.fillRect(0, 0, 256, 12);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  return c;
 }
-const facadeMats = [0, 1, 2, 3, 4, 5, 6, 7].map(v => stdMat({ map: facadeTile(v), transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
+// all eight window designs sit in one 4 x 2 sheet, so every facade in the city shares one material
+const winTex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 424; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) g.drawImage(facadeTile(i), i % 4 * 256, Math.floor(i / 4) * 212); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 4; return t; })();
+const winMat = stdMat({ map: winTex, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
 const SHOPS = [['SHARMA KIRANA STORE', 'शर्मा किराना', '#2f6fb0'], ['SUNRISE SWEETS', 'मिठाई', '#c9372c'], ['NEW STAR TAILORS', '', '#e0b030'], ['GUPTA MEDICAL HALL', 'दवाई', '#2e8a5a'], ['RAJU TEA STALL', 'चाय', '#d9702a'], ['CITY MOBILE POINT', '', '#5a4aa8'], ['APNA BHOJNALAYA', 'भोजनालय', '#b8372c'], ['RANGILA PAN CORNER', 'पान', '#2f8a7a'], ['MODERN HAIR SALON', '', '#1f5f8a'], ['VERMA GENERAL STORE', '', '#c47a1a'], ['LUCKY CYCLE MART', '', '#3a8a3a'], ['VIDYA STATIONERS', 'स्टेशनरी', '#a8326a']];
 // shop interiors differ by trade: general shelves, sweet trays, cloth rolls, phone wall, mirrors, cycle parts...
 function drawInterior(g, i, en) {
@@ -127,7 +131,7 @@ function drawShelves(g, i, palette, med) {
   }
 }
 // ---------- buildings ----------
-const wallCache = {}; function wallMat(a, b) { const k = a + '_' + b; if (!wallCache[k]) { const m = plasterM[a].clone(); m.color.setHex(WALLTINT[b]); wallCache[k] = m; } return wallCache[k]; }
+const wallCache = {}; function wallMat(a, b) { const k = a + '_' + b; if (!wallCache[k]) { const m = plasterM[a].clone(); m.color.setHex(WALLTINT[b]); if (LOW) m.color.multiply(new THREE.Color(...PLASTER_LOW[a][1])); wallCache[k] = m; } return wallCache[k]; }
 // face = outward normal direction of the street-facing facade: '+x' '-x' '+z' '-z'
 let SHOP_N = 0; // running number so neighbours never repeat a trade
 function building(x0, z0, w, d, floors, face, opt) {
@@ -146,8 +150,7 @@ function building(x0, z0, w, d, floors, face, opt) {
   for (let b = 0; b < bays; b++) {
     const along = -fw / 2 + bw * (b + .5), fl = floors - 1;
     if (fl > 0) {
-      const g = new THREE.PlaneGeometry(bw, fl * 3.3); const m = new THREE.Mesh(g, facadeMats[(i + b * 3) % 8]);
-      const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * fl);
+      const v = (i + b * 3) % 8, g = mergeGeometries(Array.from({ length: fl }, (_, f) => { const p = new THREE.PlaneGeometry(bw, 3.3).translate(0, (f + .5 - fl / 2) * 3.3, 0), uv = p.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (v % 4 + uv.getX(k)) / 4, 1 - (Math.floor(v / 4) + 1 - uv.getY(k)) / 2); return p; })), m = new THREE.Mesh(g, winMat);
       const tx = face === '+x' || face === '-x' ? 0 : along, tz = face === '+x' || face === '-x' ? along : 0;
       m.position.set(cx + nx * (off + .02) + tx, 3.6 + fl * 3.3 / 2, cz + nz * (off + .02) + tz); m.rotation.y = rot; world.add(m);
     }
@@ -308,19 +311,21 @@ function updateDust(px, pz, t) { dust.position.set(Math.round(px / 30) * 30, 0, 
 // ---------- bake: merge the static world into a few chunked meshes (huge draw-call saving) ----------
 const solidCache = {};
 function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.roughness === undefined ? .8 : m.roughness) * 4); return solidCache[k] || (solidCache[k] = stdMat({ vertexColors: true, roughness: Math.round((m.roughness === undefined ? .8 : m.roughness) * 4) / 4, metalness: m.metalness > .2 ? .4 : 0 })); }
+const sheetMat = c => { const t = new THREE.CanvasTexture(LOW ? shrink(c, .5) : c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return stdMat({ map: t, roughness: .8, side: THREE.DoubleSide }); };
+const sheetUV = (g, u, v, w, h) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u + a.getX(i) * w, v + a.getY(i) * h); return g; }; // use one part of a shared sheet
 // vertical shop signboards that stick out over the street, like the real bazaar lanes
 (function vsigns() {
-  const names = ['NOVELTY CREATION', 'CHIKAN HOUSE', 'HOTEL ROYAL', 'MEDICAL STORE', 'RESHAM SAREES', 'MOBILE ZONE', 'PURI SABZI', 'MEHTA CLOTH', 'STUDIO FLASH', 'AGARWAL SWEETS'], cols = ['#b8372c', '#f2f0e6', '#1f5f8a', '#e0b030', '#2e8a5a', '#f0f0f0'], mats = [];
-  names.forEach((nm, k) => { const c = document.createElement('canvas'); c.width = 96; c.height = 384; const g = c.getContext('2d'), bg = cols[k % cols.length], dark = bg === '#f2f0e6' || bg === '#f0f0f0' || bg === '#e0b030';
+  const names = ['NOVELTY CREATION', 'CHIKAN HOUSE', 'HOTEL ROYAL', 'MEDICAL STORE', 'RESHAM SAREES', 'MOBILE ZONE', 'PURI SABZI', 'MEHTA CLOTH', 'STUDIO FLASH', 'AGARWAL SWEETS'], cols = ['#b8372c', '#f2f0e6', '#1f5f8a', '#e0b030', '#2e8a5a', '#f0f0f0'], c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 96 * names.length; c.height = 384; // all boards share one sheet
+  names.forEach((nm, k) => { g.setTransform(1, 0, 0, 1, 96 * k, 0); const bg = cols[k % cols.length], dark = bg === '#f2f0e6' || bg === '#f0f0f0' || bg === '#e0b030';
     g.fillStyle = bg; g.fillRect(0, 0, 96, 384); g.strokeStyle = dark ? '#7a2a20' : '#fff'; g.lineWidth = 4; g.strokeRect(6, 6, 84, 372);
     g.fillStyle = dark ? '#8a1f18' : '#fff'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; const ch = nm.replace(/ /g, '').split(''), st = 360 / Math.max(ch.length, 9); ch.forEach((l, n) => g.fillText(l, 48, 44 + n * st, 70));
     for (let n = 0; n < 700; n++) { g.fillStyle = `rgba(${hash(n + k) > .5 ? 255 : 30},${hash(n + k) > .5 ? 240 : 20},${hash(n + k) > .5 ? 220 : 10},.07)`; g.fillRect(hash(n * 3.1 + k) * 96, hash(n * 5.7 + k) * 384, 2, 2); }
-    g.fillStyle = 'rgba(60,40,20,.22)'; g.fillRect(0, 0, 96, 22);   // dirt at the top
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; mats.push(stdMat({ map: t, roughness: .8, side: THREE.DoubleSide })); });
+    g.fillStyle = 'rgba(60,40,20,.22)'; g.fillRect(0, 0, 96, 22); });   // dirt at the top
+  const mat = sheetMat(c);
   const sideX = RW / 2 + SW + .2; let n = 0;
   for (const sd of [-1, 1]) for (let z = -76; z <= 76; z += 8.5 + hash(z * 1.7 + sd) * 4) { if (Math.abs(z) < 8) continue; const h = hash(z * .91 + sd * 3.3); if (h < .35) continue;
-    const m = mats[n++ % mats.length], hh = 2.8 + hash(z) * 1.2, w = 1.05, y = 2.9 + hash(z * 2) * 1.6;
-    const b = M(new THREE.BoxGeometry(w, hh, .12), m, sd * (sideX - w / 2), y + hh / 2, z, world); b.castShadow = false;
+    const k = n++ % names.length, hh = 2.8 + hash(z) * 1.2, w = 1.05, y = 2.9 + hash(z * 2) * 1.6;
+    const b = M(sheetUV(new THREE.BoxGeometry(w, hh, .12), k / names.length, 0, 1 / names.length, 1), mat, sd * (sideX - w / 2), y + hh / 2, z, world); b.castShadow = false;
   }
 })();
 // overhead clutter like the real bazaar: street-side billboards, tarps and awnings hung from the facades, dusty kerbs
@@ -332,15 +337,16 @@ function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.
   for (let z = -78; z <= 78; z += 11) { const h = hash(z * .77); const m = new THREE.Mesh(metreUV(new THREE.PlaneGeometry(2 + h * 2.5, 1.2 + h * 1.6).rotateX(-Math.PI / 2), 3, h, h * 2), dmat); m.position.set((hash(z * 1.3) - .5) * 7, .007, z); m.rotation.y = h * 3; world.add(m); }
   // billboards (an ad on a frame above the shop line), two faces
   const ads = [['SUNRISE SWEETS', 'Fresh mithai daily', '#c8362c', '#ffe9a8'], ['CITY BANK', 'Open an account today', '#1f5f8a', '#ffffff'], ['GLOW SOAP', 'Pure. Fresh. Bright.', '#e0b030', '#7a1a14'], ['TASTY MASALA', 'Swad ghar ghar ka', '#2e8a5a', '#fff2c8']];
-  const adMats = ads.map((a, k) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = a[2]; g.fillRect(0, 0, 512, 256);
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 512;
+  ads.forEach((a, k) => { g.setTransform(1, 0, 0, 1, k % 2 * 512, (k >> 1) * 256); g.fillStyle = a[2]; g.fillRect(0, 0, 512, 256);
     const gr = g.createLinearGradient(0, 0, 512, 256); gr.addColorStop(0, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
     g.fillStyle = a[3]; g.textAlign = 'center'; g.font = 'bold 54px Arial'; g.fillText(a[0], 256, 110, 480); g.font = '28px Arial'; g.fillText(a[1], 256, 160, 480); g.beginPath(); g.arc(90 + k * 90, 215, 22, 0, 7); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 10; g.strokeRect(5, 5, 502, 246); for (let n = 0; n < 1500; n++) { g.fillStyle = `rgba(${hash(n + k) > .5 ? 255 : 0},${hash(n + k) > .5 ? 235 : 0},${hash(n + k) > .5 ? 200 : 0},.06)`; g.fillRect(hash(n * 3.1 + k) * 512, hash(n * 5.7 + k) * 256, 2, 2); }
-    g.fillStyle = 'rgba(70,50,30,.28)'; g.fillRect(0, 0, 512, 30);   // grime
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return stdMat({ map: t, roughness: .8, side: THREE.DoubleSide }); });
+    g.fillStyle = 'rgba(70,50,30,.28)'; g.fillRect(0, 0, 512, 30); });   // grime
+  const adMat = sheetMat(c);
   const frame = T(0x3a3a3c, { r: .7 }); let n = 0;
-  for (const sd of [-1, 1]) for (const z of [-58, -22, 30, 66]) { if (hash(z * 1.9 + sd * 4.4) < .2) continue; const m = adMats[n++ % adMats.length];
-    const b = M(new THREE.BoxGeometry(6, 3, .2), m, sd * (sideX - 3.2), 10.5, z + sd * 2, world); b.castShadow = false;
+  for (const sd of [-1, 1]) for (const z of [-58, -22, 30, 66]) { if (hash(z * 1.9 + sd * 4.4) < .2) continue; const k = n++ % ads.length;
+    const b = M(sheetUV(new THREE.BoxGeometry(6, 3, .2), k % 2 / 2, 1 - ((k >> 1) + 1) / 2, .5, .5), adMat, sd * (sideX - 3.2), 10.5, z + sd * 2, world); b.castShadow = false;
     for (const px of [-2.6, 2.6]) box(frame, .12, 2.2, .12, sd * (sideX - 3.2) + px, 8.4, z + sd * 2, world); }
   // tarps and awnings pitched from the facades over the pavement and into the lane
   const cols = [0xd9702a, 0x2f6fb0, 0xb8372c, 0xe0b030, 0x2e8a5a, 0xf0e6d0, 0x7a3a8a];
@@ -348,21 +354,25 @@ function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.
     const tp = new THREE.Mesh(metreUV(new THREE.PlaneGeometry(w, d, 4, 3).rotateX(-Math.PI / 2), 1.2), stdMat({ color: c, roughness: .9, side: THREE.DoubleSide })); const pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, pa.getY(i) + Math.sin(pa.getX(i) * 2.4 + z) * .06);
     tp.geometry.computeVertexNormals(); tp.position.set(sd * (sideX - d / 2 + .1), 3.6 + hash(z * 4) * .7, z); tp.rotation.z = sd * -.16; tp.rotation.y = Math.PI / 2; tp.castShadow = false; world.add(tp); }
 })();
+const tintCache = {}; function tintMat(m) { const k = [m.type, m.map && m.map.uuid, m.side, m.transparent, m.opacity, m.alphaTest, m.depthWrite, m.polygonOffset, m.emissive && m.emissive.getHex()].join(); if (!tintCache[k]) { const q = tintCache[k] = m.clone(); q.vertexColors = true; q.color.setHex(0xffffff); } return tintCache[k]; }
 function bakeWorld() {
-  world.updateMatrixWorld(true); const buckets = new Map(), lineSeg = []; const CELL = 56;
+  world.updateMatrixWorld(true); const buckets = new Map(), lineSeg = []; const CELL = LOW ? 100 : 56, FINE = 36, wp = new THREE.Vector3();
   world.traverse(o => {
     if (o.isLine && !o.isLineSegments) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count - 1; i++) lineSeg.push(a.getX(i), a.getY(i), a.getZ(i), a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)); o.userData.drop = 1; return; }
     if (!o.isMesh || o.userData.keep || o.isInstancedMesh || Array.isArray(o.material)) return; const g = o.geometry; if (!g.attributes.uv || !g.attributes.normal) return;
     const e = o.matrixWorld.elements; let m = o.material, solid = false;
     if (!m.map && !m.normalMap && !m.transparent && !(m.emissive && m.emissive.getHex() > 0)) { solid = true; m = solidMat(m); }
-    const key = m.uuid + '|' + Math.floor(e[12] / CELL) + '|' + Math.floor(e[14] / CELL) + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
-    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: m, c: o.castShadow, r: o.receiveShadow, list: [] }); b.list.push(o);
+    // Low: the tint moves into the vertices, so walls that share a photo share a draw call; small things go into finer cells that are only drawn close by
+    let near = false; if (LOW) { if (!solid && !m.vertexColors) m = tintMat(m); g.computeBoundingSphere(); near = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 2.4; }
+    const C = near ? FINE : CELL; wp.set(e[12], 0, e[14]);
+    const key = m.uuid + '|' + near + '|' + Math.floor(wp.x / C) + '|' + Math.floor(wp.z / C) + '|' + (LOW ? '' : (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0));
+    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: m, near, c: o.castShadow, r: o.receiveShadow, list: [] }); b.list.push(o);
   });
   const drop = []; world.traverse(o => { if (o.userData.drop) drop.push(o); });
   const baked = new THREE.Group(); let n = 0;
   for (const b of buckets.values()) {
     const idx = b.list.every(o => o.geometry.index), geos = b.list.map(o => { let g = o.geometry.clone(); if (!idx && g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!(k === 'color' && b.mat.vertexColors) && !['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (b.mat.vertexColors && !o.geometry.attributes.color) { const col = o.material.color, n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); } g.applyMatrix4(o.matrixWorld); return g; });
-    const mg = mergeGeometries(geos, false); if (!mg) continue; const m = new THREE.Mesh(mg, b.mat); m.castShadow = b.c; m.receiveShadow = b.r; baked.add(m); n++;
+    const mg = mergeGeometries(geos, false); if (!mg) continue; const m = new THREE.Mesh(mg, b.mat); m.castShadow = b.c; m.receiveShadow = b.r; baked.add(m); n++; if (b.near) nearOnly(m, 18);
     for (const o of b.list) drop.push(o); geos.forEach(g => g.dispose());
   }
   for (const o of drop) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.isLine) o.geometry.dispose(); }

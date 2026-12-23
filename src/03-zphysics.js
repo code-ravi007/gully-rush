@@ -67,7 +67,7 @@ function addProp(kind, x, z, opt) {
   if (kind === 'crate') { const s = .5 + Math.random() * .12; mesh = new THREE.Mesh(metreUV(new THREE.BoxGeometry(s, s, s), .6, Math.random(), Math.random()), photoMat('old_planks_02', .6, { tint: [0xffffff, 0xe8d0b0, 0xd0b898][(Math.random() * 3) | 0] })); shape = new C.Box(new C.Vec3(s / 2, s / 2, s / 2)); mass = 7; y = s / 2 + .13; }
   else if (kind === 'drum') { mesh = new THREE.Mesh(metreUV(new THREE.CylinderGeometry(.28, .28, .85, 14), 1.2), photoMat('blue_metal_plate', 1.2, { ns: .8 })); shape = new C.Box(new C.Vec3(.25, .425, .25)); mass = 14; y = .55; }
   else if (kind === 'ball') { mesh = new THREE.Mesh(new THREE.SphereGeometry(.11, 16, 12), T(0xd9402a, { r: .5 })); shape = new C.Sphere(.11); mass = .2; y = .3; mat = PHYS.mats.ball; }
-  mesh.castShadow = !LOW; mesh.receiveShadow = true; scene.add(mesh);
+  mesh.castShadow = !LOW; mesh.receiveShadow = true; scene.add(mesh); nearObj(mesh, LOW ? 24 : 70);
   const b = new C.Body({ mass, shape, material: mat, linearDamping: kind === 'ball' ? .25 : .4, angularDamping: kind === 'ball' ? .25 : .6, allowSleep: true, sleepSpeedLimit: .15, sleepTimeLimit: .6 });
   b.position.set(x, groundY(x, z) + y, z); b.quaternion.setFromEuler(0, Math.random() * 6, 0); PHYS.w.addBody(b); const p = { kind, mesh, body: b }; PHYS.props.push(p); return p;
 }

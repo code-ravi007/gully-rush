@@ -44,9 +44,10 @@ const PLACES = [{ id: 'delhi', name: 'Delhi', lon: 77.21, lat: 28.61, open: 1, n
 const PICK = { open: false, from: false };
 function indiaMap(from) { PICK.open = true; PICK.from = !!from; G.paused = true; G.modalOpen = true; const X = lon => (lon - 67.5) * .92050 * 22, Y = lat => (37.6 - lat) * 22;
   const pins = PLACES.map((p, i) => { const x = X(p.lon), y = Y(p.lat), s = p.side; return `<g class="pin ${p.open ? 'open' : 'soon'}" data-i="${i}" role="button" tabindex="0" aria-label="${p.name}${p.open ? ', play here' : ', coming soon'}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle class="hit" r="26"/>${p.open ? '<circle class="pulse" r="12"/>' : ''}<circle class="dot" r="${p.open ? 9 : 6}"/><text x="${s * (p.open ? 16 : 12)}" y="6" text-anchor="${s > 0 ? 'start' : 'end'}">${p.name}</text></g>`; }).join('');
-  $('indiaMap').innerHTML = `<svg viewBox="0 -6 612 700" aria-label="Map of India"><path class="land" d="${INDIA}"/>${pins}</svg>`; $('indiaNote').textContent = 'Tap a place to play there.'; $('india').classList.remove('hidden'); $('indiaBack').classList.toggle('hidden', !from);
+  $('indiaMap').innerHTML = `<svg viewBox="0 -6 612 700" aria-label="Map of India"><path class="land" d="${INDIA}"/>${pins}</svg>`; $('indiaGfx').textContent = 'Graphics: ' + GFX.label(); $('indiaNote').textContent = 'Tap a place to play there.'; $('india').classList.remove('hidden'); $('indiaBack').classList.toggle('hidden', !from);
   $('indiaMap').querySelectorAll('.pin').forEach(g => { const go = () => { const p = PLACES[+g.dataset.i]; if (!p.open) { $('indiaNote').textContent = p.name + ' is coming soon. Delhi is ready to play.'; return; } choosePlace(p); }; g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(); }); }); }
 function choosePlace() { const from = PICK.from; closeIndia(); audioInit(); if (from) return; if (G.loaded) { G.paused = false; if (!S.warned) { safety(); } toast('WELCOME TO ' + CITY.name.toUpperCase()); } }
 function closeIndia() { PICK.open = false; $('india').classList.add('hidden'); G.modalOpen = false; G.paused = false; }
 $('indiaBack').onclick = closeIndia;
-if (!MANUAL && Q.get('place') !== 'delhi' || Q.has('india')) indiaMap(false);
+$('indiaGfx').onclick = () => GFX.open(closeModalOnMap); function closeModalOnMap() { closeModal(); G.modalOpen = true; }
+if (!MANUAL && Q.get('place') !== 'delhi' && !GFX.spot || Q.has('india')) indiaMap(false);

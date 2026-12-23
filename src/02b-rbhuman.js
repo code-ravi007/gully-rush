@@ -14,10 +14,10 @@ RB.cleanGeo = function (geo, mw) { // un-quantize / de-interleave Meshopt attrib
 RB.load = function () {
   const dir = ASSET + 'people/', gl = new GLTFLoader(), tl = new THREE.TextureLoader();
   const pgl = u => new Promise((res, rej) => gl.load(dir + u, res, undefined, rej));
-  const ptex = (u, srgb) => RB.tex[u] || (RB.tex[u] = new Promise((res, rej) => tl.load(dir + u, t => { t.flipY = false; t.anisotropy = LOW ? 1 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej)));
+  const ptex = (u, srgb) => RB.tex[u] || (RB.tex[u] = new Promise((res, rej) => tl.load(dir + u, t => { if (LOW && !u.includes(RB.ids.gudu)) t.image = shrink(t.image, .5); t.flipY = false; t.anisotropy = LOW ? 1 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej)));
   const jobs = [];
   for (const n of ['idle', 'walk', 'jog', 'sprint']) jobs.push(pgl('clip_' + n + '.glb').then(g => { RB.clips[n] = RB.prepClip(g.animations[0]); }));
-  for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl(id + '.glb').then(async g => {
+  for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl((LOW && id !== RB.ids.gudu ? 'lo/' : '') + id + '.glb').then(async g => {
     const [bc, hc, bn, hn] = await Promise.all([ptex((LOW || MED ? 'lo/' : '') + id + '_body_color.jpg', 1), ptex((LOW || MED ? 'lo/' : '') + id + '_head_color.jpg', 1), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_body_normal.jpg').catch(() => null), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_head_normal.jpg').catch(() => null)]);
     const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
@@ -38,14 +38,21 @@ RB.load = function () {
       RB.chai.tarp = { geo: geos[1], mats: [0x2f6fb0, 0xd9702a, 0x2e8a5a, 0xb8372c].map(c => mk({ map: ao, vertexColors: false, color: c, side: THREE.DoubleSide })) }; }).catch(e => { console.warn('chai load failed', e); RB.chai = null; })); }
   // Blender-made auto-rickshaws (yellow and green variants): vertex colours + baked AO, glass as its own transparent mesh
   RB.veh = {};
-  if (!/[?&]oldveh/.test(location.search)) for (const v of ['yellow', 'green']) { const vg = new GLTFLoader(); vg.setMeshoptDecoder(MeshoptDecoder);
+  return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
+};
+RB.loadRick = function () { // only fetched when the real auto-rickshaw model could not be loaded
+  const tl = new THREE.TextureLoader(), jobs = [];
+  for (const v of ['yellow', 'green']) { const vg = new GLTFLoader(); vg.setMeshoptDecoder(MeshoptDecoder);
     jobs.push(new Promise((res, rej) => vg.load(ASSET + 'rick_' + v + '.glb', res, undefined, rej)).then(async g => {
       const ao = await new Promise((res, rej) => tl.load(ASSET + 'rick_ao_' + v + '.jpg', res, undefined, rej)); ao.flipY = false; ao.colorSpace = THREE.SRGBColorSpace; ao.anisotropy = LOW ? 1 : 4;
       const parts = {}; g.scene.updateMatrixWorld(true);
       g.scene.traverse(o => { if (o.isMesh) parts[o.name.startsWith('glass') ? 'glass' : 'body'] = RB.cleanGeo(o.geometry, o.matrixWorld); });
       const mk = o => LOW ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial(Object.assign({ roughness: .5, metalness: 0 }, o));
       RB.veh[v] = { body: parts.body, glass: parts.glass, bodyMat: mk({ map: ao, vertexColors: true }), glassMat: mk({ color: 0xbcd8e4, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide }) }; }).catch(e => { console.warn('rickshaw load failed', e); delete RB.veh[v]; })); }
-  return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
+  return Promise.all(jobs);
+};
+RB.bound = function (o) { // a roomy sphere round the standing body, so people outside the view are not drawn (the engine's own test ignores the pose)
+  o.skeleton.update(); o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; o.frustumCulled = true;
 };
 RB.bag = function () { // insulated delivery backpack: soft rounded box, fabric + piping + zip drawn on canvas, front pocket and carry handle
   const round = (w, h, d, r) => { const g = new THREE.BoxGeometry(w, h, d, 8, 8, 6), p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3(), L = [w / 2 - r, h / 2 - r, d / 2 - r];
@@ -58,8 +65,9 @@ RB.bag = function () { // insulated delivery backpack: soft rounded box, fabric 
   const pocket = draw(220, 150, x => { stitch(x, 6, 6, 208, 138); x.fillStyle = '#2a2628'; x.fillRect(12, 28, 196, 8); x.fillStyle = '#c8c2b8'; x.fillRect(168, 30, 7, 20); });
   const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !LOW; g.add(o); return o; }, k = T(0x1d1b1d, { r: .9 });
   add(round(.31, .38, .16, .04), body, 0, 0, 0); add(round(.25, .15, .05, .022), pocket, 0, -.09, .085);
-  const hd = add(new THREE.TorusGeometry(.035, .008, 6, 12, Math.PI), k, 0, .185, -.03); hd.scale.y = .9;
-  for (const s of [-1, 1]) { const st = add(new THREE.TorusGeometry(.13, .017, 6, 14, Math.PI * .95), k, s * .105, .03, -.1); st.rotation.set(0, Math.PI / 2, 0); st.scale.set(.6, 1.05, 1.5); }
+  const strap = [new THREE.TorusGeometry(.035, .008, 6, 12, Math.PI).scale(1, .9, 1).translate(0, .185, -.03)];
+  for (const s of [-1, 1]) strap.push(new THREE.TorusGeometry(.13, .017, 6, 14, Math.PI * .95).scale(.6, 1.05, 1.5).rotateY(Math.PI / 2).translate(s * .105, .03, -.1));
+  add(mergeGeometries(strap), k, 0, 0, 0); // handle and straps in one piece
   return g;
 };
 RB.blob = function () { if (RB._b) return RB._b; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (RB._b = new THREE.CanvasTexture(c)); };
@@ -77,7 +85,7 @@ class RBHuman {
     model.rotation.y = Math.PI; // Rocketbox faces +Z; the game faces -Z
     this.bone = {}; model.traverse(o => {
       if (o.isBone) this.bone[o.name] = o;
-      if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : src.mats.body; }
+      if (o.isSkinnedMesh) { RB.bound(o); o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : src.mats.body; }
     });
     const b = n => this.bone[THREE.PropertyBinding.sanitizeNodeName('Bip01 ' + n)];
     this.B = { pelvis: b('Pelvis'), spine: b('Spine'), spine1: b('Spine1'), spine2: b('Spine2'), neck: b('Neck'), head: b('Head'), uaL: b('L UpperArm'), uaR: b('R UpperArm'), faL: b('L Forearm'), faR: b('R Forearm'), haL: b('L Hand'), haR: b('R Hand'), thL: b('L Thigh'), thR: b('R Thigh'), caL: b('L Calf'), caR: b('R Calf') };
@@ -160,6 +168,6 @@ function makeHuman(key) { return RB.ok ? new RBHuman(key) : new Human(HUMAN_PRES
 
 function makeAnimal(name, x, z, rot, scale) {
   const g = RB.av[name]; if (!g) return null; const o = SkeletonUtils.clone(g.scene); const wrap = new THREE.Group(); wrap.add(o); o.rotation.y = Math.PI;
-  o.traverse(c => { if (c.isSkinnedMesh) { c.material = g.mat; c.frustumCulled = false; c.castShadow = !LOW; c.receiveShadow = !LOW; } });
-  wrap.position.set(x, groundY(x, z), z); wrap.rotation.y = rot; wrap.scale.setScalar(scale || 1); scene.add(wrap); return wrap;
+  o.traverse(c => { if (c.isSkinnedMesh) { c.material = g.mat; RB.bound(c); c.castShadow = !LOW; c.receiveShadow = !LOW; } });
+  wrap.position.set(x, groundY(x, z), z); wrap.rotation.y = rot; wrap.scale.setScalar(scale || 1); scene.add(wrap); nearObj(wrap, LOW ? 42 : 90); return wrap;
 }
