@@ -166,7 +166,7 @@ function updatePlayer(dt, locked) {
   let nx = P.x + P.vx * dt, nz = P.z;
   if (P.onGround && groundY(nx, nz) - P.y > STEP_MAX) { nx = P.x; P.vx = 0; }
   nz = P.z + P.vz * dt; if (P.onGround && groundY(nx, nz) - P.y > STEP_MAX) { nz = P.z; P.vz = 0; }
-  [nx, nz] = resolve(nx, nz, .38); P.x = nx; P.z = nz;
+  [nx, nz] = resolve(nx, nz, .44); P.x = nx; P.z = nz;
   // vertical: follow the ground, jump, fall
   P.jumpBuf = Math.max(0, P.jumpBuf - dt); const gy = groundY(P.x, P.z);
   if (P.onGround) {
@@ -215,13 +215,57 @@ function drawMinimapBase() {
   g.fillStyle = 'rgba(255,255,255,.1)'; for (const b of COLL) if (b.x1 - b.x0 > 5 && b.z1 - b.z0 > 5) g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * SC, (b.z1 - b.z0) * SC); mmBase = c;
 }
 function drawMinimap() {
-  if (!mmBase) drawMinimapBase(); mx.clearRect(0, 0, MM, MM); mx.save(); mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2, 0, 7); mx.clip(); mx.drawImage(mmBase, 0, 0, MM, MM);
-  const X = v => MM / 2 + v * SC; const dots = [];
+  if (!mmBase) drawMinimapBase(); mx.clearRect(0, 0, MM, MM); mx.save(); mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2, 0, 7); mx.clip();
+  const X = v => MM / 2 + v * SC, px0 = X(P.x), pz0 = X(P.z);
+  // player stays in the centre and the map turns with the camera, so "up" on the map is always "forward" on screen
+  mx.translate(MM / 2, MM / 2); mx.rotate(CAM.yaw); mx.translate(-px0, -pz0); mx.drawImage(mmBase, 0, 0, MM, MM);
+  const dots = [];
   for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; if (a.site && !a.disabled && a.marker.g.visible) dots.push([a.site.x, a.site.z, a.color]); }
   if (G.act && G.act.targets) for (const t of G.act.targets()) dots.push([t.x, t.z, '#ffe45e']);
-  for (const [x, z, col] of dots) { mx.fillStyle = col; mx.beginPath(); mx.arc(X(x), X(z), 4, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 1.5; mx.stroke(); }
-  mx.translate(X(P.x), X(P.z)); mx.rotate(-P.heading + Math.PI); mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -6); mx.lineTo(4.5, 5); mx.lineTo(0, 2.5); mx.lineTo(-4.5, 5); mx.closePath(); mx.fill(); mx.restore();
+  const rim = MM / 2 - 7;
+  for (const [x, z, col] of dots) { let rx = (x - P.x) * SC, rz = (z - P.z) * SC; const d = Math.hypot(rx, rz), far = d > rim; if (far) { rx *= rim / d; rz *= rim / d; }   // far targets stick to the rim so there is always a direction
+    mx.fillStyle = col; mx.beginPath(); mx.arc(px0 + rx, pz0 + rz, far ? 3.4 : 4, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 1.5; mx.stroke(); }
+  mx.translate(px0, pz0); mx.rotate(-P.heading); mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -6); mx.lineTo(4.5, 5); mx.lineTo(0, 2.5); mx.lineTo(-4.5, 5); mx.closePath(); mx.fill(); mx.restore();
   mx.strokeStyle = 'rgba(255,255,255,.5)'; mx.lineWidth = 2; mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2 - 1, 0, 7); mx.stroke();
+}
+// on-screen arrow to the current objective (delivery drop, activity marker) with the distance
+function updateNav() {
+  const el = $('nav'); let t = null;
+  if (G.act && G.act.targets) { const l = G.act.targets(); if (l.length) t = l[0]; }
+  if (!t) { el.classList.add('hidden'); return; }
+  const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d < 4) { el.classList.add('hidden'); return; }
+  const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), fwd = dx * fx + dz * fz, right = dx * -fz + dz * fx;   // target in camera space
+  el.classList.remove('hidden'); $('navA').style.transform = `rotate(${Math.atan2(right, fwd)}rad)`; $('navT').textContent = Math.round(d) + ' m';
+}
+
+
+// ---------- riding the auto-rickshaws ----------
+function nearAuto() { if (!window.AUTOS || G.veh) return null; let best = null, bd = 2.7; for (const a of AUTOS) { if (!a.meshes) continue; const d = Math.hypot(a.meshes[0].position.x - P.x, a.meshes[0].position.z - P.z); if (d < bd) { bd = d; best = a; } } return best; }
+function mount(a) {
+  G.veh = a; a.v = 0; a.h = a.meshes[0].rotation.y; hero.root.visible = false; P.vx = P.vz = 0; P.speed = 0; SFX.ui(); $('prompt').classList.add('hidden');
+  a.hp = hero.root.position.clone(); toast('DRIVING: W GAS, A D STEER, E GET OFF');
+}
+function dismount() {
+  const a = G.veh; if (!a) return; const m = a.meshes[0]; G.veh = null; a.v = 0;
+  const lx = Math.cos(a.h) * -1.3, lz = Math.sin(a.h) * 1.3; let [nx, nz] = resolve(m.position.x + lx, m.position.z + lz, .38);   // step off on the driver's left
+  P.x = nx; P.z = nz; P.y = groundY(nx, nz); P.vx = P.vz = 0; P.heading = a.h; P.onGround = true; hero.root.visible = true; hero.root.position.set(P.x, P.y, P.z); SFX.ui();
+}
+function updateVehicle(dt) {
+  const a = G.veh, m = a.meshes[0]; const { ix, iz } = inputVec();
+  let acc = 0; if (iz > .1) acc = 5.5 * iz * (keys.Shift ? 1.5 : 1); else if (iz < -.1) acc = a.v > .5 ? -11 : -3.5;   // reverse is slower
+  if (keys[' ']) acc = -Math.sign(a.v) * 12;
+  a.v += acc * dt; if (!acc || (keys[' '] && Math.abs(a.v) < .3)) a.v = damp(a.v, 0, 1.4, dt); a.v = clamp(a.v, -3.2, keys.Shift ? 12 : 8.5);
+  const steer = -ix * clamp(Math.abs(a.v) / 2.5, 0, 1) * (a.v < 0 ? -1 : 1);
+  a.h += steer * 1.7 * dt;
+  const fx = -Math.sin(a.h), fz = -Math.cos(a.h); let nx = m.position.x + fx * a.v * dt, nz = m.position.z + fz * a.v * dt;
+  const gy0 = groundY(m.position.x, m.position.z); if (groundY(nx, nz) - gy0 > .2) { nx = m.position.x; nz = m.position.z; a.v *= -.2; }   // kerbs stop the wheels
+  const [rx, rz] = resolve(nx, nz, .95); if (Math.hypot(rx - nx, rz - nz) > .05) a.v *= .6; nx = rx; nz = rz;
+  const gy = groundY(nx, nz);
+  for (const o of a.meshes) { o.position.set(nx, gy, nz); o.rotation.y = a.h; o.rotation.z = steer * -.05 * Math.min(1, Math.abs(a.v) / 6); }
+  P.x = nx; P.z = nz; P.y = gy; P.heading = a.h; P.vx = fx * a.v; P.vz = fz * a.v; P.speed = Math.abs(a.v); P.onGround = true;
+  hero.root.position.set(nx, gy, nz);
+  // chase camera swings in behind the rickshaw unless the player is looking around
+  if (drags.size === 0 && Math.abs(a.v) > 1.2) { let d = a.h - CAM.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAM.yaw += d * (1 - Math.exp(-1.6 * dt)); }
 }
 
 // ---------- main update ----------
@@ -229,20 +273,21 @@ function update(dt) {
   G.t += dt; if (!G.loaded) return;
   if (!G.paused) {
     const locked = G.act && G.act.lockMove;
-    if (!(G.act && G.act.hideHero)) updatePlayer(dt, locked);
+    if (G.veh) updateVehicle(dt); else if (!(G.act && G.act.hideHero)) updatePlayer(dt, locked);
     updateNPCs(dt);
     physStep(dt, P.x, P.y, P.z);
     if (G.act && G.act.update) G.act.update(dt, actAPI);
     // markers
     for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; const k = a.marker; if (!k.g.visible) continue; k.ring.scale.setScalar(1 + Math.sin(G.t * 3) * .05); k.beam.material.opacity = .13 + Math.sin(G.t * 2) * .03; k.lab.position.y = 4.2 + Math.sin(G.t * 1.5) * .12; }
-    const nm = G.act ? null : nearMarker(); const pr = $('prompt');
+    let nm = G.act ? null : nearMarker(); const pr = $('prompt');
+    if (G.veh) nm = { id: '__off', name: 'Get off', blurb: 'leave the auto-rickshaw' }; else if (!nm) { const na = nearAuto(); if (na) nm = { id: '__ride', name: 'Auto-rickshaw', blurb: 'drive it', auto: na }; }
     if (nm) { pr.classList.remove('hidden'); $('promptT').textContent = nm.name + ' - ' + nm.blurb; G.prompt = nm; } else { pr.classList.add('hidden'); G.prompt = null; }
   }
   updateCamera(G.paused ? 0 : dt);
   sun.position.set(P.x - 30, 38, P.z + 26); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
   updateDust(P.x, P.z, G.t);
   dust.visible = !S.reduce && !LOW;
-  if ((G.frame = (G.frame || 0) + 1) % 4 === 0) drawMinimap();
+  if ((G.frame = (G.frame || 0) + 1) % 4 === 0) { drawMinimap(); updateNav(); }
 }
 
 // ---------- input ----------
@@ -251,7 +296,7 @@ addEventListener('keydown', e => {
   if (G.modalOpen) { if (k === 'Escape' && $('modal').dataset.noclose !== '1') closeModal(); return; }
   keys[k.length === 1 ? k.toLowerCase() : k] = true;
   if (k === ' ') { e.preventDefault(); P.jumpBuf = .15; if (G.act && G.act.input) G.act.input('action', actAPI); }
-  else if ((k === 'e' || k === 'E' || k === 'Enter') && G.prompt) startActivity(G.prompt.id);
+  else if ((k === 'e' || k === 'E' || k === 'Enter') && G.prompt) usePrompt();
   else if (k === 'p' || k === 'P' || k === 'Escape') { if (!G.paused) pauseMenu(); }
   else if (k === 'm' || k === 'M') { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; }
   else if (k.startsWith('Arrow') || k === 'Shift') e.preventDefault();
@@ -276,11 +321,14 @@ const endPtr = e => { if (STICK.active && e.pointerId === STICK.id) { STICK.acti
 addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr); addEventListener('blur', () => { drags.clear(); if (STICK.active) endPtr({ pointerId: STICK.id }); });
 // stop the browser from stealing touch drags (pull-to-refresh, back swipe, page zoom) while playing
 addEventListener('touchmove', e => { if (!G.modalOpen) e.preventDefault(); }, { passive: false });
+addEventListener('wheel', e => { if (G.modalOpen || e.target.closest('.card,.sw')) return; e.preventDefault();
+  const k = e.deltaMode === 1 ? 16 : 1; CAM.yaw -= e.deltaX * k * .0045; CAM.pitch = clamp(CAM.pitch + e.deltaY * k * .003, .02, 1.1); }, { passive: false });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !G.paused && !G.modalOpen) pauseMenu(); });
 function qeLoop(dt) { if (keys.q) CAM.yaw += 1.8 * dt; if (keys.e && !G.prompt) CAM.yaw -= 1.8 * dt; }
 $('pause').onclick = () => { if (!G.paused) pauseMenu(); };
 $('actBtn').onclick = () => { if (G.prompt) startActivity(G.prompt.id); };
-$('prompt').onclick = () => { if (G.prompt) startActivity(G.prompt.id); };
+function usePrompt() { const p = G.prompt; if (!p) return; if (p.id === '__ride') mount(p.auto); else if (p.id === '__off') dismount(); else startActivity(p.id); }
+$('prompt').onclick = usePrompt;
 $('jumpBtn').onclick = () => { P.jumpBuf = .15; if (G.act && G.act.input) G.act.input('action', actAPI); };
 
 // ---------- loop ----------

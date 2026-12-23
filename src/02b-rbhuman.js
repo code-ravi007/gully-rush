@@ -22,7 +22,7 @@ RB.load = function () {
     const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
   }));
-  for (const n of RB.animals) jobs.push(pgl(n + '.glb').then(async g => { const t = await ptex(n + '_color.jpg', 1); const m = LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .85, metalness: 0 }); g.mat = m; RB.av[n] = g; }));
+  for (const n of RB.animals) jobs.push(pgl(n + '.glb').then(async g => { const t = await ptex(n + '_color.jpg', 1); const m = LOW ? new THREE.MeshLambertMaterial({ map: t }) : new THREE.MeshStandardMaterial({ map: t, roughness: .85, metalness: 0 }); g.mat = m; RB.av[n] = g; }).catch(e => console.warn('animal skipped', n, e)));  // a missing animal must never knock out the humans
   // Blender-made chai stall: vertex-colour albedo + one baked AO texture, Meshopt-compressed; optional, falls back to the procedural stall
   if (!/[?&]oldstall/.test(location.search)) { const mg = new GLTFLoader(); mg.setMeshoptDecoder(MeshoptDecoder); RB.chai = {};
     jobs.push(new Promise((res, rej) => mg.load(ASSET + 'chai_stall.glb', res, undefined, rej)).then(async g => {

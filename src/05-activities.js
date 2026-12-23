@@ -165,7 +165,7 @@ function swapAutos() { // swap the code-built three-wheelers for the Blender-mod
   if (!window.AUTOS || !RB.veh) return;
   for (const a of AUTOS) { const v = RB.veh[a.col === 0xf2c230 ? 'yellow' : 'green'] || RB.veh.yellow; if (!v) continue; world.remove(a.g);
     const b = new THREE.Mesh(v.body, v.bodyMat); b.castShadow = b.receiveShadow = true; const gl = new THREE.Mesh(v.glass, v.glassMat);
-    for (const m of [b, gl]) { m.position.set(a.x, 0, a.z); m.rotation.y = a.rot; world.add(m); } }
+    for (const m of [b, gl]) { m.position.set(a.x, 0, a.z); m.rotation.y = a.rot; scene.add(m); } a.meshes = [b, gl]; }
 }
 function swapPeople() {
   try { swapAutos(); } catch (e) { console.warn('swapAutos', e); }
