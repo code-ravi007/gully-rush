@@ -1,15 +1,15 @@
 /* Photo spots: stand in front of a monument, catch the moment it is centred in the frame, and collect the picture with a short fact. */
 const PHOTOS = (() => {
-  const at = k => CITY.blocks.find(b => b.k === k), F = at('fort'), G1 = at('gate'), Q = at('qutub'), J = at('mosque'), C = at('cp'), T = at('temple');
+  const at = k => CITY.blocks.find(b => b.k === k), F = at('fort'), G1 = at('gate'), Q = at('jantar'), J = at('hall'), C = at('cp'), T = at('metro');
   // where the player stands, what the camera looks at, camera distance behind the photographer's subject, field of view
   const SPOTS = [
     { id: 'fort', name: 'Red Fort', x: F.x0 + 1.5, z: F.cz + 1, look: [F.x0 + 24, 9.5, F.cz], back: 6.5, fov: 62, fact: 'Emperor Shah Jahan had the Red Fort built; it was finished in 1648. Every Independence Day, 15 August, the Prime Minister raises the flag here above the Lahori Gate.' },
     { id: 'gate', name: 'India Gate', x: G1.cx - 34, z: G1.cz + 1, look: [G1.cx, 15, G1.cz], back: 6, fov: 60, fact: 'India Gate is 42 metres high and was completed in 1931. The names of more than 13,000 soldiers are cut into its stone.' },
-    { id: 'qutub', name: 'Qutub Minar', x: Q.cx + 34, z: Q.cz + 34, look: [Q.cx, 30, Q.cz], back: 6, fov: 74, fact: 'At 72.5 metres, Qutub Minar is one of the tallest brick towers in the world. Qutb ud-Din Aibak began it around 1199.' },
-    { id: 'jama', name: 'Jama Masjid', x: J.x0 + 71, z: J.cz + 9, look: [J.x0 + 22, 12, J.cz], back: 6, fov: 62, fact: 'Shah Jahan also built Jama Masjid, finished in 1656. Its courtyard has room for 25,000 people.' },
+    { id: 'jantar', name: 'Jantar Mantar', x: Q.cx + 27, z: Q.cz + 27, look: [Q.cx, 8.5, Q.cz], back: 7, fov: 62, fact: 'Jantar Mantar is an open-air observatory from the 1720s, built by Maharaja Jai Singh II of Jaipur. Its giant sundial is about 21 metres high and tells the time by the shadow of the big triangle.' },
+    { id: 'hall', name: 'Dilli Town Hall', x: J.x0 + 82, z: J.cz + 13, look: [J.x0 + 38, 10.5, J.cz + 9], back: 7, fov: 66, fact: 'Delhi Town Hall was finished in 1863 and became the home of the city government in 1866. A tall clock tower, the Ghantaghar, once stood beside it.' },
     { id: 'cp', name: 'Connaught Place', x: C.cx + 42.5, z: C.cz + 17.6, look: [C.cx + 56.4, 4.6, C.cz + 23.3], back: 7, fov: 62, fact: 'Connaught Place was completed in 1933. Its rings of white columns were laid out by the architect Robert Tor Russell.' },
-    { id: 'temple', name: 'Laxmi Narayan Mandir', x: T.cx + 3, z: T.cz + 25, look: [T.cx, 13, T.cz - 2], back: 8, fov: 74, fact: 'This temple, also called Birla Mandir, was opened by Mahatma Gandhi in 1939 on the condition that people of every caste could enter.' }];
-  const album = store.get('album', {}); let st = null;
+    { id: 'metro', name: 'Metro Station', x: T.cx + 14, z: T.cz + 31, look: [T.cx, 9, T.cz - 8], back: 8, fov: 66, fact: 'Delhi got its first metro line in December 2002, between Shahdara and Tis Hazari.' }];
+  const album = store.get('album', {}); let st = null; for (const k of Object.keys(album)) if (!SPOTS.some(s => s.id === k)) delete album[k]; // spots that no longer exist
   const el = document.createElement('div'); el.id = 'vf'; el.className = 'hidden'; el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><u></u><span></span><em></em>'; $('hud').appendChild(el); const fl = document.createElement('div'); fl.id = 'flash'; document.body.appendChild(fl);
   function shoot() { // draw one frame and copy it in the same step, before the browser clears the canvas
     renderer.render(scene, camera); const s = renderer.domElement, w = Math.min(480, s.width), h = Math.round(w * .66), k = Math.min(s.width / w, s.height / h), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s, (s.width - w * k) / 2, (s.height - h * k) / 2, w * k, h * k, 0, 0, w, h);

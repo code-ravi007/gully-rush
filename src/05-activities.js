@@ -146,8 +146,8 @@ cricket({ id: 'stadium', dbg: '__cs', match: true, name: 'Stadium Match', blurb:
 // ===== Delivery job: pick a parcel at the ZipDabba hub, drop three orders before time runs out. Fictional company, original logo. =====
 (function () {
   const DROPS = [
-    { x: -9.6, z: -30, name: 'Flat 2, Maa Durga Sweets lane' }, { x: 9.6, z: 44, name: 'Gate 5, Hari Om Stationers' }, { x: -9.6, z: 62, name: 'Ground floor, Raju Tea Stall' },
-    { x: 9.6, z: -52, name: 'Shop 7, City Mobile Point' }, { x: 27, z: 3.3 + 0, name: 'Flat 9, Lucky Cycle Mart' }, { x: -34, z: -3.2, name: 'House 14, Annapurna Bhojnalaya' }, { x: 9.6, z: 16, name: 'Flat 3, Gupta Medical Hall' }
+    { x: -9.6, z: -30, name: 'Flat 2, Sunrise Sweets lane' }, { x: 9.6, z: 44, name: 'Gate 5, Vidya Stationers' }, { x: -9.6, z: 62, name: 'Ground floor, Raju Tea Stall' },
+    { x: 9.6, z: -52, name: 'Shop 7, City Mobile Point' }, { x: 27, z: 3.3 + 0, name: 'Flat 9, Lucky Cycle Mart' }, { x: -34, z: -3.2, name: 'House 14, Apna Bhojnalaya' }, { x: 9.6, z: 16, name: 'Flat 3, Gupta Medical Hall' }
   ];
   let st = null, parcel = null, cust = null; const tossed = [];
   function toss(fx, fz, tx, tz) {

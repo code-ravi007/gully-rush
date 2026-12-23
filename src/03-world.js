@@ -57,7 +57,7 @@ function facadeTile(v) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 const facadeMats = [0, 1, 2, 3, 4, 5, 6, 7].map(v => stdMat({ map: facadeTile(v), transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
-const SHOPS = [['SHARMA KIRANA STORE', 'शर्मा किराना', '#2f6fb0'], ['MAA DURGA SWEETS', 'मिठाई', '#c9372c'], ['NEW STAR TAILORS', '', '#e0b030'], ['GUPTA MEDICAL HALL', 'दवाई', '#2e8a5a'], ['RAJU TEA STALL', 'चाय', '#d9702a'], ['CITY MOBILE POINT', '', '#5a4aa8'], ['ANNAPURNA BHOJNALAYA', 'भोजनालय', '#b8372c'], ['BABA PAN CORNER', 'पान', '#2f8a7a'], ['MODERN HAIR SALON', '', '#1f5f8a'], ['SANTOSHI GENERAL STORE', '', '#c47a1a'], ['LUCKY CYCLE MART', '', '#3a8a3a'], ['HARI OM STATIONERS', 'स्टेशनरी', '#a8326a']];
+const SHOPS = [['SHARMA KIRANA STORE', 'शर्मा किराना', '#2f6fb0'], ['SUNRISE SWEETS', 'मिठाई', '#c9372c'], ['NEW STAR TAILORS', '', '#e0b030'], ['GUPTA MEDICAL HALL', 'दवाई', '#2e8a5a'], ['RAJU TEA STALL', 'चाय', '#d9702a'], ['CITY MOBILE POINT', '', '#5a4aa8'], ['APNA BHOJNALAYA', 'भोजनालय', '#b8372c'], ['RANGILA PAN CORNER', 'पान', '#2f8a7a'], ['MODERN HAIR SALON', '', '#1f5f8a'], ['VERMA GENERAL STORE', '', '#c47a1a'], ['LUCKY CYCLE MART', '', '#3a8a3a'], ['VIDYA STATIONERS', 'स्टेशनरी', '#a8326a']];
 // shop interiors differ by trade: general shelves, sweet trays, cloth rolls, phone wall, mirrors, cycle parts...
 function drawInterior(g, i, en) {
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -310,7 +310,7 @@ const solidCache = {};
 function solidMat(m) { const k = (m.metalness > .2 ? 'm' : 'd') + Math.round((m.roughness === undefined ? .8 : m.roughness) * 4); return solidCache[k] || (solidCache[k] = stdMat({ vertexColors: true, roughness: Math.round((m.roughness === undefined ? .8 : m.roughness) * 4) / 4, metalness: m.metalness > .2 ? .4 : 0 })); }
 // vertical shop signboards that stick out over the street, like the real bazaar lanes
 (function vsigns() {
-  const names = ['NOVELTY CREATION', 'CHIKAN HOUSE', 'HOTEL ROYAL', 'MEDICAL STORE', 'SHREE SAREES', 'MOBILE ZONE', 'PURI SABZI', 'JAIN CLOTH', 'STUDIO FLASH', 'AGARWAL SWEETS'], cols = ['#b8372c', '#f2f0e6', '#1f5f8a', '#e0b030', '#2e8a5a', '#f0f0f0'], mats = [];
+  const names = ['NOVELTY CREATION', 'CHIKAN HOUSE', 'HOTEL ROYAL', 'MEDICAL STORE', 'RESHAM SAREES', 'MOBILE ZONE', 'PURI SABZI', 'MEHTA CLOTH', 'STUDIO FLASH', 'AGARWAL SWEETS'], cols = ['#b8372c', '#f2f0e6', '#1f5f8a', '#e0b030', '#2e8a5a', '#f0f0f0'], mats = [];
   names.forEach((nm, k) => { const c = document.createElement('canvas'); c.width = 96; c.height = 384; const g = c.getContext('2d'), bg = cols[k % cols.length], dark = bg === '#f2f0e6' || bg === '#f0f0f0' || bg === '#e0b030';
     g.fillStyle = bg; g.fillRect(0, 0, 96, 384); g.strokeStyle = dark ? '#7a2a20' : '#fff'; g.lineWidth = 4; g.strokeRect(6, 6, 84, 372);
     g.fillStyle = dark ? '#8a1f18' : '#fff'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; const ch = nm.replace(/ /g, '').split(''), st = 360 / Math.max(ch.length, 9); ch.forEach((l, n) => g.fillText(l, 48, 44 + n * st, 70));
