@@ -4,7 +4,7 @@ const pp = require('puppeteer-core'), http = require('http'), fs = require('fs')
 const q = process.argv[2] || 'low', ROOT = path.resolve(process.argv[3] || path.join(__dirname, '../dist')), PORT = 8300 + Math.floor(Math.random() * 400);
 // the crowded bazaar street sets the draw limits; the rest of the city should stay near 110 calls and 50,000 triangles
 const BUDGET = { downloadMB: 8, textureMB: 60, geometryMB: 40, heapMB: 120, calls: 170, triangles: 100000, frameMs: 20 };
-const mime = { '.html': 'text/html', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json' };
+const mime = { '.html': 'text/html', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json' };
 let bytes = 0; const got = {};
 const srv = http.createServer((r, res) => { try { const u = r.url.split('?')[0], f = path.join(ROOT, u === '/' ? 'index.html' : u), d = fs.readFileSync(f), n = /html|js$|glb/.test(f) ? zlib.gzipSync(d).length : d.length; got[u] = n; bytes += n; res.setHeader('content-type', mime[path.extname(f)] || 'application/octet-stream'); res.end(d); } catch (e) { res.statusCode = 404; res.end(); } }).listen(PORT);
 const hook = () => { const P = WebGL2RenderingContext.prototype, M = window.__mem = { tex: new Map(), buf: new Map() }; let bound = {}, unit = 0, B = {};

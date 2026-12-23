@@ -12,7 +12,7 @@ const PHOTOS = (() => {
   const album = store.get('album', {}); let st = null; for (const k of Object.keys(album)) if (!SPOTS.some(s => s.id === k)) delete album[k]; // spots that no longer exist
   const el = document.createElement('div'); el.id = 'vf'; el.className = 'hidden'; el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><u></u><span></span><em></em>'; $('hud').appendChild(el); const fl = document.createElement('div'); fl.id = 'flash'; document.body.appendChild(fl);
   function shoot() { // draw one frame and copy it in the same step, before the browser clears the canvas
-    renderer.render(scene, camera); const s = renderer.domElement, w = Math.min(480, s.width), h = Math.round(w * .66), k = Math.min(s.width / w, s.height / h), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s, (s.width - w * k) / 2, (s.height - h * k) / 2, w * k, h * k, 0, 0, w, h);
+    POST.render(); const s = renderer.domElement, w = Math.min(480, s.width), h = Math.round(w * .66), k = Math.min(s.width / w, s.height / h), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(s, (s.width - w * k) / 2, (s.height - h * k) / 2, w * k, h * k, 0, 0, w, h);
     const t = document.createElement('canvas'); t.width = 240; t.height = 158; t.getContext('2d').drawImage(c, 0, 0, 240, 158); return [c.toDataURL('image/jpeg', .85), t.toDataURL('image/jpeg', .72)]; }
   for (const s of SPOTS) {
     const dx = s.look[0] - s.x, dz = s.look[2] - s.z, D = Math.hypot(dx, dz), fx = dx / D, fz = dz / D, rx = -fz, rz = fx; // f: towards the monument, r: to the right in the picture

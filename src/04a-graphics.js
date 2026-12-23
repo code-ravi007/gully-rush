@@ -22,7 +22,7 @@ const GFX = (() => {
     if (E.warm > 0) { E.warm -= dt; return; } E.t += dt; E.n++; if (E.t < SPAN) return; const fps = E.n / E.t; E.t = E.n = 0; if (fps < SLOW) ease(); }
   function ease() { if (E.step > 2) return; E.step++; E.warm = 3;
     if (E.step === 1) { if (!LOW) store.set('autoTier', MED ? 'low' : 'med'); toast('GRAPHICS TURNED DOWN TO RUN SMOOTHLY'); } // the next start begins one level lower
-    if (E.step === 2) { sun.castShadow = false; E.few = true; }
+    if (E.step === 2) { sun.castShadow = false; E.few = true; POST.off(); }
     renderer.setPixelRatio(Math.max(.5, renderer.getPixelRatio() * .82)); resize(); }
   return { open, label, watch, restore, spot, ease, E };
 })();

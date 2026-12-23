@@ -23,7 +23,7 @@
     },
     exit() { beam.visible = false; if (fare) { fare.visible = false; fare.removeFromParent(); } DRV.log = null; }
   };
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 12, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe45e, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); beam.geometry.translate(0, 6, 0); beam.visible = false; scene.add(beam);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 12, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe45e, transparent: true, opacity: LOW ? .2 : .09, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); beam.geometry.translate(0, 6, 0); beam.visible = false; scene.add(beam);
   function done(api) { const l = DRV.log, n = stars(), late = st.time <= 0, coins = Math.round(st.len / 12 + n * 10 + (late ? 0 : 20)); api.finish({ title: n >= 5 ? 'Perfect ride!' : n >= 3 ? 'Ride complete' : 'A bumpy ride', html: `<div style="text-align:center;font-size:34px;color:#ffc766">${show(n)}</div>`, lines: [`Junctions crossed safely: ${l.ok}`, `Red lights jumped: ${l.reds}`, `Bumps: ${l.hits}`, l.wrong ? `Wrong side of the road: ${l.wrong}` : 'Kept left all the way', late ? 'A little late' : 'On time'], coins, best: Math.round(n * 20) }); }
   registerActivity(ACT);
 })();

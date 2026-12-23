@@ -7,7 +7,7 @@ const WORLD = { R: 96 };
 const world = new THREE.Group(); scene.add(world);
 function addColl(x0, x1, z0, z1) { COLL.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }); }
 const RW = 10, SW = 3.2, CROSS = 8;           // main road width, sidewalk width, cross road width
-const asphalt = photoMat('asphalt_02', 5, { tint: 0xdccaa8 }), paving = photoMat('concrete_pavement_02', 3, { tint: 0xe8ddd0 }), dirtM = photoMat('dirt', 4, { tint: 0xe6c9a4 });
+const asphalt = photoMat('asphalt_02', 5, { tint: 0xcfc9c0 }), paving = photoMat('concrete_pavement_02', 3, { tint: LOW ? 0xe8ddd0 : 0xdedad2 }), dirtM = photoMat('dirt', 4, { tint: 0xe6c9a4 });
 // Low paints three wall photos to stand in for six: [photo, colour that brings it to the look of the original]
 const PLASTER_LOW = [['grey_plaster_02', [1, 1, 1], 0], ['damaged_plaster', [1, 1, 1], 1], ['grey_plaster_02', [.62, .46, .29], 0], ['damaged_plaster', [.81, 1.62, 2.02], 1], ['grey_plaster_02', [.93, 1.01, 1.03], 0], ['brick_wall_005', [1, 1, 1], 5]];
 const plasterM = ['grey_plaster_02', 'damaged_plaster', 'clay_plaster', 'blue_plaster_weathered', 'concrete_wall_007', 'brick_wall_005'].map((n, i) => photoMat(LOW ? PLASTER_LOW[i][0] : n, 3));
@@ -131,7 +131,7 @@ function drawShelves(g, i, palette, med) {
   }
 }
 // ---------- buildings ----------
-const wallCache = {}; function wallMat(a, b) { const k = a + '_' + b; if (!wallCache[k]) { const m = plasterM[a].clone(); m.color.setHex(WALLTINT[b]); if (LOW) m.color.multiply(new THREE.Color(...PLASTER_LOW[a][1])); wallCache[k] = m; } return wallCache[k]; }
+const wallCache = {}; function wallMat(a, b) { const k = a + '_' + b; if (!wallCache[k]) { const m = plasterM[a].clone(); m.userData.wear = ''; wear(m, 'wall'); m.color.setHex(WALLTINT[b]); if (LOW) m.color.multiply(new THREE.Color(...PLASTER_LOW[a][1])); wallCache[k] = m; } return wallCache[k]; }
 // face = outward normal direction of the street-facing facade: '+x' '-x' '+z' '-z'
 let SHOP_N = 0; // running number so neighbours never repeat a trade
 function building(x0, z0, w, d, floors, face, opt) {
@@ -300,9 +300,9 @@ function cow(x, z, rot) {
 })();
 // drifting dust motes for haze
 const dust = (() => {
-  const n = 500, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - .5) * 60; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = (Math.random() - .5) * 60; }
+  const n = LOW ? 500 : 260, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - .5) * 60; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = (Math.random() - .5) * 60; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe6c0, size: .09, transparent: true, opacity: .35, depthWrite: false, sizeAttenuation: true })); p.frustumCulled = false; scene.add(p); return p;
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe6c0, size: LOW ? .09 : .02, transparent: true, opacity: LOW ? .35 : .25, depthWrite: false, sizeAttenuation: true })); p.frustumCulled = false; scene.add(p); return p;
 })();
 function updateDust(px, pz, t) { dust.position.set(Math.round(px / 30) * 30, 0, Math.round(pz / 30) * 30); dust.rotation.y = Math.sin(t * .05) * .05; }
 
