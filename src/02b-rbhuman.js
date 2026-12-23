@@ -18,7 +18,7 @@ RB.load = function () {
   const jobs = [];
   for (const n of ['idle', 'walk', 'jog', 'sprint']) jobs.push(pgl('clip_' + n + '.glb').then(g => { RB.clips[n] = RB.prepClip(g.animations[0]); }));
   for (const id of new Set(Object.values(RB.ids))) jobs.push(pgl(id + '.glb').then(async g => {
-    const [bc, hc, bn, hn] = await Promise.all([ptex((LOW || MED ? 'lo/' : '') + id + '_body_color.jpg', 1), ptex((LOW || MED ? 'lo/' : '') + id + '_head_color.jpg', 1), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_body_normal.jpg'), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_head_normal.jpg')]);
+    const [bc, hc, bn, hn] = await Promise.all([ptex((LOW || MED ? 'lo/' : '') + id + '_body_color.jpg', 1), ptex((LOW || MED ? 'lo/' : '') + id + '_head_color.jpg', 1), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_body_normal.jpg').catch(() => null), LOW ? null : ptex((MED ? 'lo/' : '') + id + '_head_normal.jpg').catch(() => null)]);
     const mk = (map, nm) => LOW ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.8, .8), roughness: .62, metalness: 0 });
     g.mats = { body: mk(bc, bn), head: mk(hc, hn) }; RB.av[id] = g;
   }));
@@ -47,6 +47,21 @@ RB.load = function () {
       RB.veh[v] = { body: parts.body, glass: parts.glass, bodyMat: mk({ map: ao, vertexColors: true }), glassMat: mk({ color: 0xbcd8e4, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide }) }; }).catch(e => { console.warn('rickshaw load failed', e); delete RB.veh[v]; })); }
   return Promise.all(jobs).then(() => { RB.ok = true; }).catch(e => { console.warn('RB load failed', e); RB.ok = false; });
 };
+RB.bag = function () { // insulated delivery backpack: soft rounded box, fabric + piping + zip drawn on canvas, front pocket and carry handle
+  const round = (w, h, d, r) => { const g = new THREE.BoxGeometry(w, h, d, 8, 8, 6), p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3(), L = [w / 2 - r, h / 2 - r, d / 2 - r];
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); c.set(Math.max(-L[0], Math.min(L[0], v.x)), Math.max(-L[1], Math.min(L[1], v.y)), Math.max(-L[2], Math.min(L[2], v.z))); v.sub(c); if (v.lengthSq() > 0) v.normalize().multiplyScalar(r); v.add(c); v.z += v.z > 0 ? .012 * Math.cos(v.x / w * Math.PI) * Math.cos(v.y / h * Math.PI) : 0; p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
+  const draw = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#b8401c'; x.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) { x.fillStyle = y % 4 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.035)'; x.fillRect(0, y, w, 1); } for (let q = 0; q < 260; q++) { x.fillStyle = q % 3 ? 'rgba(40,20,10,.05)' : 'rgba(255,225,190,.05)'; x.beginPath(); x.arc(hash(q) * w, hash(q + 9.3) * h, 3 + hash(q * 2.1) * 20, 0, 7); x.fill(); }
+    fn(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 1 : 8; return stdMat({ map: t, roughness: .88 }); };
+  const stitch = (x, a, b, w, h) => { x.strokeStyle = '#1c1a1c'; x.lineWidth = 9; x.strokeRect(a, b, w, h); x.strokeStyle = 'rgba(255,220,190,.55)'; x.lineWidth = 1.5; x.setLineDash([6, 4]); x.strokeRect(a + 9, b + 9, w - 18, h - 18); x.setLineDash([]); };
+  const body = draw(256, 300, x => { stitch(x, 8, 8, 240, 284); x.fillStyle = '#2a2628'; x.fillRect(12, 74, 232, 9); x.fillStyle = '#a8a29a'; for (let i = 14; i < 242; i += 5) x.fillRect(i, 77, 2.5, 3); x.fillStyle = '#d8d6cc'; x.fillRect(12, 92, 232, 10); x.fillStyle = '#f4e8d4'; x.font = 'bold 26px Arial'; x.textAlign = 'center'; x.fillText('ZipDabba', 128, 52); });
+  const pocket = draw(220, 150, x => { stitch(x, 6, 6, 208, 138); x.fillStyle = '#2a2628'; x.fillRect(12, 28, 196, 8); x.fillStyle = '#c8c2b8'; x.fillRect(168, 30, 7, 20); });
+  const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !LOW; g.add(o); return o; }, k = T(0x1d1b1d, { r: .9 });
+  add(round(.31, .38, .16, .04), body, 0, 0, 0); add(round(.25, .15, .05, .022), pocket, 0, -.09, .085);
+  const hd = add(new THREE.TorusGeometry(.035, .008, 6, 12, Math.PI), k, 0, .185, -.03); hd.scale.y = .9;
+  for (const s of [-1, 1]) { const st = add(new THREE.TorusGeometry(.13, .017, 6, 14, Math.PI * .95), k, s * .105, .03, -.1); st.rotation.set(0, Math.PI / 2, 0); st.scale.set(.6, 1.05, 1.5); }
+  return g;
+};
 RB.blob = function () { if (RB._b) return RB._b; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (RB._b = new THREE.CanvasTexture(c)); };
 RB.prepClip = function (clip) { // keep the hip height, drop the forward root motion (the game moves the body)
   for (const t of clip.tracks) if (t.name === 'Bip01.position') { const v = t.values; for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; } }
@@ -72,7 +87,7 @@ class RBHuman {
     // hand-held items sit in a holder that follows the right hand
     this.hold = new THREE.Group(); this.B.haR.add(this.hold); this.holdTilt = 0;
     this.chest = this.J = { chest: new THREE.Group() }; root.add(this.J.chest);
-    if (key === 'gudu') { const bag = new THREE.Mesh(G_BOX, T(0x6b4a32, { r: .85 })); bag.scale.set(.24, .3, .11); bag.position.set(0, -.04, .15); bag.castShadow = !LOW; this.J.chest.add(bag); }
+    if (key === 'gudu') { const bag = RB.bag(); bag.position.set(0, -.05, .17); this.J.chest.add(bag); }
     const sh = this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: RB.blob(), transparent: true, opacity: LOW ? .55 : .4, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; sh.renderOrder = 1; root.add(sh);
     this.A = { phase: Math.random() * 6, t: 0, landW: 0, bw: 0, lean: 0 };
     this._calib();

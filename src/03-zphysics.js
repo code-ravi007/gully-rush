@@ -29,11 +29,15 @@ function groundY(x, z) {
     for (const s of [s1, s2]) { const g = new THREE.BoxGeometry(s.x1 - s.x0, s.h, s.z1 - s.z0); metreUV(g, 2); const m = new THREE.Mesh(g, stone); m.position.set((s.x0 + s.x1) / 2, s.h / 2, (s.z0 + s.z1) / 2); m.castShadow = m.receiveShadow = true; world.add(m); }
   };
   for (const s of [-1, 1]) for (const z of [-62, -41, 33, 55, 75]) { const edge = s * (RW / 2 + SW - .05); place(edge - s * .8, z + (s > 0 ? 3 : -2), s); }
+  const hc = document.createElement('canvas'); hc.width = 1024; hc.height = 160; { const x = hc.getContext('2d'); x.fillStyle = '#4a4845'; x.fillRect(0, 0, 1024, 160); // worn yellow bands on tar
+    x.fillStyle = '#c9a544'; for (let i = 0; i < 1024; i += 128) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 0); x.lineTo(i + 84, 160); x.lineTo(i + 20, 160); x.fill(); }
+    for (let i = 0; i < 2600; i++) { const v = hash(i * 1.7) * 90 | 0; x.fillStyle = `rgba(${v + 30},${v + 28},${v + 25},${.25 + hash(i) * .5})`; x.fillRect(hash(i * 3.1) * 1024, hash(i * 5.3) * 160, 1 + hash(i * .7) * 6, 1 + hash(i * .9) * 3); } }
+  const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; ht.anisotropy = LOW ? 1 : 8; const humpMat = stdMat({ map: ht, roughness: .95 });
   for (const z of [-17, 17, 47, -47]) {
     HUMPS.push({ z, hw: .9, h: .13 });
-    const g = new THREE.CylinderGeometry(1, 1, RW, 14, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.rotateY(Math.PI / 2); g.scale(1, .13, .9);
-    const m = new THREE.Mesh(g, T(0x3a3a3c, { r: .9 })); m.position.set(0, 0, z); m.receiveShadow = true; world.add(m);
-    for (let k = -4; k <= 4; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.55, .01, .5), T(0xe0d6b8, { r: .9 })); st.position.set(k * 1.1, .14, z); world.add(st); }
+    const g = new THREE.PlaneGeometry(RW, 1.8, 1, 14); g.rotateX(-Math.PI / 2); const p = g.attributes.position; // same cos^2 profile as groundY(), running across the road
+    for (let i = 0; i < p.count; i++) { const k = Math.cos(p.getZ(i) / .9 * Math.PI / 2); p.setY(i, .012 + .13 * k * k); } g.computeVertexNormals();
+    const m = new THREE.Mesh(g, humpMat); m.position.set(0, 0, z); m.receiveShadow = true; world.add(m);
   }
 })();
 
