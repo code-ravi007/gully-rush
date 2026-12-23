@@ -212,7 +212,7 @@ def maruti():
     os_ = load('maruti'); fit(os_, -math.pi / 2, (1.66, 3.34, 1.4)); im = glb_image('maruti', 0).convert('RGB'); d = ImageDraw.Draw(im)
     # brand marks: 300x150 crop was shown at 2.4x when these boxes were measured
     d.rectangle((60, 76, 76, 84), fill=im.getpixel((50, 78))); d.rectangle((28, 81, 44, 88), fill=im.getpixel((50, 80))); d.rectangle((99, 81, 116, 88), fill=im.getpixel((95, 80))); d.rectangle((221, 60, 235, 71), fill=(18, 20, 22))
-    plate(im, (44, 38, 95, 53), 'GULLY 800', (236, 236, 232), (20, 20, 20)); plate(im, (200, 37, 254, 53), 'GULLY 800', (236, 236, 232), (20, 20, 20)); sheet = Image.new('RGB', (1024, 512)); sheet.paste(im, (0, 0))
+    plate(im, (44, 38, 95, 53), 'GULLY 26', (236, 236, 232), (20, 20, 20)); plate(im, (200, 37, 254, 53), 'GULLY 26', (236, 236, 232), (20, 20, 20)); sheet = Image.new('RGB', (1024, 512)); sheet.paste(im, (0, 0))
     # one picture for the whole car: the body on the left half, the seven small pictures of the trim on the right
     for i in range(1, 8): sheet.paste(glb_image('maruti', i).convert('RGB').resize((160, 160)), ((i - 1) % 3 * 170 + 517, (i - 1) // 3 * 170 + 5))
     m = mat('paint', image(sheet, 'mar'), .35, .05); order = ['decor', 'steering', 'decor_2', 'mirrors', 'material_0', 'wheel', 'windows']

@@ -6,8 +6,8 @@ const VEH = (() => {
     tuk: { name: 'Auto-rickshaw', len: 2.7, wid: 1.3, vmax: 8.5, acc: 5.5, turn: 1.7, seat: [.72, -.02], far: 1 },
     scooter: { name: 'Scooter', len: 1.8, wid: .6, vmax: 11, acc: 6.5, turn: 1.9, lean: .3, seat: [.84, .16], ride: 1, far: .6 },
     bike: { name: 'Motorcycle', len: 1.95, wid: .7, vmax: 15, acc: 8, turn: 1.7, lean: .42, seat: [.86, .2], ride: 1, far: .6 },
-    maruti: { name: 'Maruti 800', len: 3.34, wid: 1.45, vmax: 15, acc: 7, turn: 1.35, cam: 1.2, eye: .2, sides: [[0xffffff], [0xb3201c], [0x9fb4c4], [0x24406e]], far: 1 },
-    ambassador: { name: 'Ambassador', len: 4.32, wid: 1.7, vmax: 13, acc: 5.5, turn: 1.15, cam: 1.8, eye: .3, sides: [[0x1b1b1e, 0xf0b81c], [0xf4f2ea], [0x1b1b1e, 0xf0b81c], [0xd9cfae]], far: 1 },
+    maruti: { name: 'Small hatchback', len: 3.34, wid: 1.45, vmax: 15, acc: 7, turn: 1.35, cam: 1.2, eye: .2, sides: [[0xffffff], [0xb3201c], [0x9fb4c4], [0x24406e]], far: 1 },
+    ambassador: { name: 'Old sedan', len: 4.32, wid: 1.7, vmax: 13, acc: 5.5, turn: 1.15, cam: 1.8, eye: .3, sides: [[0x1b1b1e, 0xf0b81c], [0xf4f2ea], [0x1b1b1e, 0xf0b81c], [0xd9cfae]], far: 1 },
     truck: { name: 'Goods truck', len: 7.79, wid: 2.5, vmax: 10, acc: 3.6, turn: .7, cam: 5, eye: 1.4, big: 1, far: 1.5 },
     bus: { name: 'City bus', len: 10.3, wid: 2.55, vmax: 11, acc: 3.4, turn: .55, cam: 6.5, eye: 1.6, big: 1, far: 1.6 },
   }, ready = {}, D = LOW ? [11, 30, 85] : MED ? [24, 55, 150] : [38, 85, 230], NEW = !/[?&]old(veh|props)/.test(location.search);
