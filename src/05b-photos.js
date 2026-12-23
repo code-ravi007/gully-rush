@@ -3,7 +3,7 @@ const PHOTOS = (() => {
   const at = k => CITY.blocks.find(b => b.k === k), F = at('fort'), G1 = at('gate'), Q = at('jantar'), J = at('hall'), C = at('cp'), T = at('metro');
   // where the player stands, what the camera looks at, camera distance behind the photographer's subject, field of view
   const SPOTS = [
-    { id: 'fort', name: 'Red Fort', x: F.x0 + 1.5, z: F.cz + 1, look: [F.x0 + 24, 9.5, F.cz], back: 6.5, fov: 62, fact: 'Emperor Shah Jahan had the Red Fort built; it was finished in 1648. Every Independence Day, 15 August, the Prime Minister raises the flag here above the Lahori Gate.' },
+    { id: 'fort', name: 'Red Fort', x: F.x0 + 1.5, z: F.cz + 1, look: [F.x0 + 24, 9.5, F.cz], back: 6.5, fov: 62, fact: 'The Red Fort is built of red sandstone and was finished in 1648. Every Independence Day, 15 August, the Prime Minister raises the flag here above the main gate.' },
     { id: 'gate', name: 'India Gate', x: G1.cx - 34, z: G1.cz + 1, look: [G1.cx, 15, G1.cz], back: 6, fov: 60, fact: 'India Gate is 42 metres high and was completed in 1931. The names of more than 13,000 soldiers are cut into its stone.' },
     { id: 'jantar', name: 'Jantar Mantar', x: Q.cx + 27, z: Q.cz + 27, look: [Q.cx, 8.5, Q.cz], back: 7, fov: 62, fact: 'Jantar Mantar is an open-air observatory from the 1720s, built by Maharaja Jai Singh II of Jaipur. Its giant sundial is about 21 metres high and tells the time by the shadow of the big triangle.' },
     { id: 'hall', name: 'Dilli Town Hall', x: J.x0 + 82, z: J.cz + 13, look: [J.x0 + 38, 10.5, J.cz + 9], back: 7, fov: 66, fact: 'Delhi Town Hall was finished in 1863 and became the home of the city government in 1866. A tall clock tower, the Ghantaghar, once stood beside it.' },

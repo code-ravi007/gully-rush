@@ -6,22 +6,23 @@ function cricket(cfg) { // cfg: where, how big, and (for the stadium) a two-inni
   const RAD = .055, ROPE = cfg.rope;
   let st = null, bowler = null, fielders = [], ballM = null, bat = null, ballB = null, batB = null, stumps = [], ready = false;
   const prevBat = { p: new THREE.Vector3(), q: new THREE.Quaternion(), set: false }, _v = new THREE.Vector3(), _q2 = new THREE.Quaternion();
-  const FIELD0 = cfg.field.map(q => [PITCH.x + q[0], PITCH.z + q[1]]), YOU = 'Chandni Chowk XI', OPP = 'Karol Bagh Tigers'; let batter = null, bat2 = null; // the other side's batter, for the innings you bowl
+  const FIELD0 = cfg.field.map(q => [PITCH.x + q[0], PITCH.z + q[1]]), YOU = 'CP XI', OPP = 'Karol Bagh Tigers'; let batter = null, bat2 = null; // the other side's batter, for the innings you bowl
   if (MANUAL) window[cfg.dbg] = { get st() { return st; }, get ball() { return ballB; }, get bat() { return batB; } };
   function build() {
     if (ready) return; ready = true;
     bowler = makeHuman('bhai'); scene.add(bowler.root);
     FIELD0.forEach((p, i) => { const f = makeHuman(['santu', 'bholu', 'kaka', 'bhai'][i % 4]); f.root.position.set(p[0], 0, p[1]); scene.add(f.root); fielders.push(f); });
     const bg = new THREE.Group(); M(G_BOX, T(0xcaa46a, { r: .6 }), 0, -.5, 0, bg).scale.set(.11, .62, .04); M(new THREE.CylinderGeometry(.018, .018, .3, 8), T(0x2a2a30), 0, -.1, 0, bg); bat = bg; hero.handR().add(bat); bat.position.set(0, hero.hold ? .08 : -.3, hero.hold ? 0 : -.03);
-    if (MATCH) { batter = makeHuman('santu'); scene.add(batter.root); bat2 = bg.clone(); batter.handR().add(bat2); bat2.position.set(0, batter.hold ? .08 : -.3, batter.hold ? 0 : -.03); PHYS.addSlab(PITCH.x, PITCH.z, 1.7, 11.6); }
+    if (MATCH) { batter = makeHuman('santu'); scene.add(batter.root); bat2 = bg.clone(); batter.handR().add(bat2); bat2.position.set(0, batter.hold ? .08 : -.3, batter.hold ? 0 : -.03); }
+    if (cfg.slab) PHYS.addSlab(PITCH.x, PITCH.z, 1.7, 11.6, cfg.slab);
     ballM = sph(T(0xd9402a, { r: .55 }), RAD, RAD, RAD, 0, 0, 0, scene); ballM.castShadow = !LOW; ballM.visible = false;
     ballB = new C.Body({ mass: .16, shape: new C.Sphere(RAD), material: PHYS.mats.ball, linearDamping: .03, angularDamping: .1 }); ballB.allowSleep = false; PHYS.w.addBody(ballB); ballB.position.set(0, -50, 0); ballB.type = C.Body.STATIC; ballB.updateMassProperties();
-    batB = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: PHYS.mats.bat, shape: new C.Box(new C.Vec3(.1, .42, .12)) }); PHYS.w.addBody(batB); batB.position.set(0, -50, 0);
+    batB = new C.Body({ mass: 0, type: C.Body.KINEMATIC, material: PHYS.mats.bat, shape: new C.Box(new C.Vec3(.1, .42, .12)) }); batB.allowSleep = false; PHYS.w.addBody(batB); batB.position.set(0, -50, 0);
     // stumps are real bodies: three thin boxes at each end, knocked over by the ball
     for (const z of [STUMP_Z, BOWL_STUMP_Z]) for (const dx of [-.11, 0, .11]) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(.035, .72, .035), T(0xe9d9b0, { r: .6 })); mesh.castShadow = !LOW; scene.add(mesh);
       const b = new C.Body({ mass: .12, shape: new C.Box(new C.Vec3(.0175, .36, .0175)), material: PHYS.mats.crate, linearDamping: .2, angularDamping: .3, sleepSpeedLimit: .2, sleepTimeLimit: .2 });
-      b.position.set(PITCH.x + dx, .05 + .36, z); PHYS.w.addBody(b); b.sleep(); stumps.push({ mesh, body: b, home: new C.Vec3(PITCH.x + dx, .41, z), end: z === STUMP_Z ? 'bat' : 'bowl' });
+      b.position.set(PITCH.x + dx, .05 + .36, z); PHYS.w.addBody(b); b.updateAABB(); b.sleep(); stumps.push({ mesh, body: b, home: new C.Vec3(PITCH.x + dx, .41, z), end: z === STUMP_Z ? 'bat' : 'bowl' });
       mesh.position.copy(b.position);
     }
     ballB.addEventListener('collide', e => {
@@ -48,7 +49,7 @@ function cricket(cfg) { // cfg: where, how big, and (for the stadium) a two-inni
       batB.angularVelocity.set(dq.x / sn * ang * inv, dq.y / sn * ang * inv, dq.z / sn * ang * inv);
       batB.position.set(prevBat.p.x, prevBat.p.y, prevBat.p.z); batB.quaternion.set(prevBat.q.x, prevBat.q.y, prevBat.q.z, prevBat.q.w);
     } else { batB.position.set(_v.x, _v.y, _v.z); batB.quaternion.set(_q2.x, _q2.y, _q2.z, _q2.w); batB.velocity.setZero(); batB.angularVelocity.setZero(); }
-    prevBat.p.copy(_v); prevBat.q.copy(_q2); prevBat.set = true;
+    batB.aabbNeedsUpdate = true; prevBat.p.copy(_v); prevBat.q.copy(_q2); prevBat.set = true;
   }
   const ACT = {
     id: cfg.id, name: cfg.name, blurb: cfg.blurb, color: cfg.color, site: cfg.site, lockMove: true,
@@ -131,7 +132,7 @@ function cricket(cfg) { // cfg: where, how big, and (for the stadium) a two-inni
     st.res = kind; st.runs += runs; st.result = text; st.live = false; st.phase = 'next'; st.t = 1.6; toast(text); refreshHud();
   }
   function refreshHud() { const el = document.getElementById('objective'), n = Math.min(BALLS, st.ball + (st.phase === 'wait' || st.phase === 'run' || st.phase === 'aim' ? 1 : 0)), last = st.result ? '<br><b>' + st.result + '</b>' : '';
-    if (!MATCH) el.innerHTML = `<b>Gully Cricket</b><span class="big">${st.runs} / ${st.wk}</span>Target 14 · Ball ${n} of 6${last || '<br>Space or tap to swing'}`;
+    if (!MATCH) el.innerHTML = `<b>${cfg.name}</b><span class="big">${st.runs} / ${st.wk}</span>Target 14 · Ball ${n} of 6${last || '<br>Space or tap to swing'}`;
     else { const mine = st.inn === 1, team = mine ? OPP : YOU, ov = `${Math.floor(st.ball / 6)}.${st.ball % 6}`, left = BALLS - st.ball, need = Math.max(0, st.target - st.runs), sub = mine ? `Overs ${ov} of 2 · you are bowling` : `Overs ${ov} of 2 · need ${need} from ${left}`; el.innerHTML = `<b>${team}</b><span class="big">${st.runs} / ${st.wk}</span>${sub}${last || (mine ? '<br>Stop the marker in the green' : '<br>Space or tap to swing')}`; STADIUM.board({ a: team.toUpperCase(), big: `${st.runs} / ${st.wk}`, b: `OVERS ${ov}`, c: st.result ? st.result.toUpperCase() : mine ? 'FIRST INNINGS' : `NEED ${need} FROM ${left}` }); } el.classList.remove('hidden'); }
   function finish(api) {
     if (!MATCH) { const won = st.runs >= st.target, coins = st.runs * 6 + (won ? 40 : 0); api.finish({ title: won ? 'Target chased!' : 'Over finished', lines: [`Runs: ${st.runs} (target ${st.target})`, `Wickets lost: ${st.wk}`, won ? 'The mohalla cheers for Gudu' : 'Maa says: practice again'], coins, best: st.runs }); return; }
@@ -141,7 +142,8 @@ function cricket(cfg) { // cfg: where, how big, and (for the stadium) a two-inni
   registerActivity(ACT);
 }
 cricket({ id: 'cricket', dbg: '__ck', name: 'Gully Cricket', blurb: 'Hit the over', color: '#ffb547', x: 42, z: -36, rope: { rx: 17, rz: 19 }, field: [[-12, 12], [13, -2], [-9, -14]], site: { x: 40, z: -14 } });
-cricket({ id: 'stadium', dbg: '__cs', match: true, name: 'Stadium Match', blurb: 'Play 2 overs a side', color: '#2fb35c', x: STADIUM.x, z: STADIUM.z, rope: { rx: STADIUM.ROPE, rz: STADIUM.ROPE }, field: [[-24, -8], [25, -4], [-14, -36], [16, -34], [-34, 18], [33, 22], [.2, 14.5]].slice(LOW ? 2 : 0), site: { x: STADIUM.x - 7, z: STADIUM.z + 2 } });
+cricket({ id: 'cricket_cp', slab: .1, dbg: '__cp', name: 'Lawn Cricket', blurb: 'Hit the over', color: '#ffb547', x: LIFE.cp.cx + 19, z: LIFE.cp.cz, rope: { rx: 13, rz: 15 }, field: [[-9, 7], [9, -2], [-6, -11]], site: { x: LIFE.cp.cx + 30, z: LIFE.cp.cz - 13 } });
+cricket({ id: 'stadium', slab: .08, dbg: '__cs', match: true, name: 'Stadium Match', blurb: 'Play 2 overs a side', color: '#2fb35c', x: STADIUM.x, z: STADIUM.z, rope: { rx: STADIUM.ROPE, rz: STADIUM.ROPE }, field: [[-24, -8], [25, -4], [-14, -36], [16, -34], [-34, 18], [33, 22], [.2, 14.5]].slice(LOW ? 2 : 0), site: { x: STADIUM.x - 7, z: STADIUM.z + 2 } });
 
 // ===== Delivery job: pick a parcel at the ZipDabba hub, drop three orders before time runs out. Fictional company, original logo. =====
 (function () {
@@ -160,7 +162,7 @@ cricket({ id: 'stadium', dbg: '__cs', match: true, name: 'Stadium Match', blurb:
     id: 'delivery', name: 'ZipDabba Delivery', blurb: 'Deliver 3 orders', color: '#ff5a2a', site: { x: 0, z: 0 }, carrying: true,
     targets() { return st && st.cur ? [st.cur] : []; },
     enter(api) {
-      const pick = [DROPS[Math.floor(Math.random() * DROPS.length)]], far = TOWN.lots.filter(l => l.style === 'shop' && l.b); // first order in the bazaar, the next two across the city
+      const cp = LIFE.inCP(), at = LIFE.cp && Math.atan2(P.z - LIFE.cp.cz, P.x - LIFE.cp.cx) + (Math.random() < .5 ? -1 : 1) * (1.3 + Math.random() * .9), door = LIFE.onRing(at, 60), cust0 = LIFE.onRing(at, 58.6); const pick = [cp ? { x: cust0.x, z: cust0.z, cx: door.x, cz: door.z, name: `Shop ${1 + Math.floor(Math.random() * 60)}, Connaught Place` } : DROPS[Math.floor(Math.random() * DROPS.length)]], far = TOWN.lots.filter(l => l.style === 'shop' && l.b); // first order close by, the next two across the city
       while (pick.length < 3) { const l = far[Math.floor(Math.random() * far.length)], b = l.b, q = pick[pick.length - 1], n = l.face, x = n === 'w' ? b.x0 - .9 : n === 'e' ? b.x1 + .9 : (b.x0 + b.x1) / 2, z = n === 'n' ? b.z0 - .9 : n === 's' ? b.z1 + .9 : (b.z0 + b.z1) / 2, d = Math.hypot(x - q.x, z - q.z); if (d < 130 || d > 330) continue; const road = CITY.roadAt(x, z), ar = CITY.area(x, z); pick.push({ x, z, cx: x, cz: z, name: `Shop ${1 + Math.floor(Math.random() * 90)}, ${road ? road + ', ' : ''}${ar}` }); }
       let total = 70, px = P.x, pz = P.z; for (const q of pick) { total += LIFE.route(px, pz, q.x, q.z).len / 4.2; px = q.x; pz = q.z; } total = Math.round(total);
       st = { drops: pick, i: 0, time: total, total, cur: pick[0], earned: 0, done: 0, tips: 0 };
@@ -187,6 +189,7 @@ cricket({ id: 'stadium', dbg: '__cs', match: true, name: 'Stadium Match', blurb:
   function finish(api, late) { const coins = st.earned + (st.done === 3 ? 30 : 0); api.finish({ title: late ? 'Time is up' : 'All orders delivered', lines: [`Orders delivered: ${st.done} of 3`, `Time left: ${Math.max(0, Math.round(st.time))} s`, late ? 'Customers are hungry. Try a shortcut next time.' : 'Five stars from everyone'], coins, best: st.done * 100 + Math.max(0, Math.round(st.time)) }); }
   ACT.site = { x: SITES.hub ? SITES.hub.door.x : -9.6, z: SITES.hub ? SITES.hub.door.z : 22 };
   registerActivity(ACT);
+  registerActivity({ ...ACT, id: 'delivery_cp', site: LIFE.onRing(-.27, 58) }); // the same job from Connaught Place
 })();
 
 // ===== boot =====

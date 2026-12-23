@@ -2,7 +2,7 @@
 - three.js r160, MIT, (c) 2010-2023 three.js authors (`vendor/three.LICENSE`).
 - cannon-es, MIT, (c) 2015 cannon.js authors and Pedro Sousa.
 - Textures and HDRI from Poly Haven (polyhaven.com), CC0.
-- Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox): people, animals and motion clips in `assets/people/`, MIT, (c) 2020 Microsoft. Full text: `assets/people/ROCKETBOX-LICENSE.md`. Textures resized, one jacket logo painted out, FBX converted to glTF. Lighter meshes in `assets/people/lo/` were simplified for low-end phones.
+- Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox): people, animals and motion clips in `assets/people/`, MIT, (c) 2020 Microsoft. Full text: `assets/people/ROCKETBOX-LICENSE.md`. Textures resized, one jacket logo painted out, FBX converted to glTF. Lighter meshes in `assets/people/lo/` were simplified for low-end phones. (skin, hair and eye colours adjusted by us)
 - Capacitor (MIT) for the Android wrapper.
 
 - "Autorikshaw - Indian Tuk Tuk" by bhagathartworks, https://sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d, CC BY 4.0. Used as the drivable auto-rickshaw (`assets/models/tuk*.glb`, textures resized, Meshopt compressed). Two lighter far-away versions were made from it in Blender (tools/blender/far_lod.py).

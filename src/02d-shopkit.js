@@ -45,7 +45,7 @@ const KIT = (() => {
       const alt = i % 3 === 1; if (alt) { cx.fillStyle = '#f3e7c4'; cx.fillRect(12, 12, 488, 82); } cx.strokeStyle = alt ? '#7a1d14' : 'rgba(255,240,200,.9)'; cx.lineWidth = 3; cx.strokeRect(8, 8, 496, 120);
       cx.textAlign = 'center'; cx.textBaseline = 'middle'; const big = hi && i % 2 === 0; cx.font = big ? 'bold 58px "Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif' : `bold ${en.length > 17 ? 44 : 54}px Georgia, "Times New Roman", serif`;
       const T1 = big ? hi : en; cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillText(T1, 259, 55, 470); cx.fillStyle = alt ? '#a3231a' : '#fff6dc'; cx.fillText(T1, 256, 52, 470);
-      cx.font = 'bold 22px Arial'; cx.fillStyle = alt ? '#fff6dc' : '#ffe08a'; cx.fillText(big ? en : (hi ? hi + '  ·  ' : '') + 'Main Bazaar, Shop No. ' + (11 + i * 7), 256, 111, 470);
+      cx.font = 'bold 22px Arial'; cx.fillStyle = alt ? '#fff6dc' : '#ffe08a'; cx.fillText(big ? en : (hi ? hi + '  ·  ' : '') + 'Shop No. ' + (11 + i * 7), 256, 111, 470);
       for (let k = 0; k < 14; k++) { cx.fillStyle = `rgba(${k % 2 ? '96,52,24' : '40,30,22'},.2)`; cx.fillRect(hash(k * 3 + i) * 512, hash(k + i) * 30, 1.5 + hash(k) * 4, 20 + hash(k + 5) * 100); } speck(cx, 512, 136, 320, .3, i * 5); cx.fillStyle = 'rgba(70,45,25,.35)'; cx.fillRect(0, 0, 512, 6); cx.restore(); });
     SHOPS.forEach(([en], i) => { const t = document.createElement('canvas'); t.width = 512; t.height = 440; const g = t.getContext('2d'); drawInterior(g, i, en); const [x, y] = backR(i); cx.drawImage(t, 20, 120, 472, 320, x, y, 512, 320); });
   }

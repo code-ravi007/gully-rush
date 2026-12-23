@@ -2,7 +2,7 @@
    RBHuman mirrors the small interface of the procedural Human (root, animate, kick, handR, J.chest, A.phase) so the game can swap one for the other. */
 const RB = {
   ok: false, av: {}, clips: {}, tex: {}, V: { walk: 1.49, jog: 3.07, sprint: 5.86 },
-  ids: { gudu: 'Male_Adult_17', bhai: 'Male_Adult_07', santu: 'Male_Adult_15', bholu: 'Male_Adult_05', kaka: 'Male_Adult_14', meena: 'Female_Adult_11', ritu: 'Female_Adult_03' },
+  ids: { gudu: 'Male_Adult_17', bhai: 'Male_Adult_07', santu: 'Male_Adult_08', bholu: 'Male_Adult_05', kaka: 'Male_Adult_14', meena: 'Female_Adult_11', ritu: 'Female_Adult_03' },
 };
 RB.animals = ['Cow_Brown_01', 'Cow_Black_01', 'Dog_Beagle_01', 'Goat_White_01'];
 RB.cleanGeo = function (geo, mw) { // un-quantize / de-interleave Meshopt attributes, bake the node matrix in, keep only what the world baker can merge
@@ -83,6 +83,7 @@ class RBHuman {
     const id = RB.ids[key] || RB.ids.bhai, src = RB.av[id];
     this.key = key; const root = this.root = new THREE.Group(); const model = this.model = SkeletonUtils.clone(src.scene); root.add(model);
     model.rotation.y = Math.PI; // Rocketbox faces +Z; the game faces -Z
+    const cards = []; model.traverse(o => { if (o.isSkinnedMesh && /opacity/i.test(o.material.name)) cards.push(o); }); cards.forEach(o => o.removeFromParent());   // loose hair strands need a see-through picture we don't load
     this.bone = {}; model.traverse(o => {
       if (o.isBone) this.bone[o.name] = o;
       if (o.isSkinnedMesh) { RB.bound(o); o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : src.mats.body; }

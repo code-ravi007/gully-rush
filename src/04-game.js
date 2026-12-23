@@ -2,7 +2,8 @@
 const $ = id => document.getElementById(id);
 const G = { t: 0, mode: 'boot', paused: false, coinsRun: 0, act: null, camOverride: null, prompt: null, loaded: false };
 let hero = new Human(HUMAN_PRESETS.gudu); scene.add(hero.root);
-const P = { x: -1.5, z: 12, y: 0, vy: 0, vx: 0, vz: 0, heading: Math.PI, speed: 0, lean: 0, onGround: true, jumpBuf: 0 };
+const START = (() => { const b = CITY.blocks.find(q => q.k === 'cp'), a = -.63; return { x: b.cx + Math.cos(a) * 58, z: b.cz + Math.sin(a) * 58, yaw: Math.atan2(-Math.cos(a + 1.72), -Math.sin(a + 1.72)) }; })(); // every game starts at Connaught Place, on the pavement in front of the shops, looking along the colonnade
+const P = { x: START.x, z: START.z, y: 0, vy: 0, vx: 0, vz: 0, heading: START.yaw, speed: 0, lean: 0, onGround: true, jumpBuf: 0 };
 const CAM = { yaw: 0, pitch: .3, dist: 4.4, x: 0, y: 3, z: 0, lx: 0, ly: 1.4, lz: 0, targetYaw: 0 };
 const keys = {}; const STICK = { x: 0, y: 0, active: false, id: null, ox: 0, oy: 0 };
 
@@ -109,7 +110,7 @@ function updateNPCs(dt) {
     if (n.still) { const near = Math.hypot(n.x - P.x, n.z - P.z) < (LOW ? 20 : 34); n.h.root.visible = near; if (near && inView(n.x, n.z)) { n.h.root.position.set(n.x, n.y, n.z); n.h.root.rotation.y = n.face; n.h.animate(dt, 'idle', {}, 0); } continue; }
     let sp = n.sp;
     if (n.wait > 0) { n.wait -= dt; sp = 0; } else { n.t += n.dir * n.sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
-    let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else if (n.axis === 'o') { const t = n.t / n.off; x = LIFE.cp.cx + Math.cos(t) * n.off; z = LIFE.cp.cz + Math.sin(t) * n.off; hd = Math.atan2(Math.sin(t) * n.dir, -Math.cos(t) * n.dir); } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (n.axis === 'x') { x = n.off; z = n.t; }
     n.h.root.position.set(x, groundY(x, z), z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
     const far = Math.hypot(x - P.x, z - P.z); n.h.root.visible = far < (GFX.E.few ? 24 : LOW ? 38 : 60); if (n.h.root.visible && inView(x, z)) n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
@@ -122,7 +123,7 @@ function updateNPCs(dt) {
 const ACTIVITIES = {};
 function registerActivity(a) {
   ACTIVITIES[a.id] = a;
-  const g = new THREE.Group(); g.position.set(a.site.x, 0, a.site.z);
+  const g = new THREE.Group(); g.position.set(a.site.x, groundY(a.site.x, a.site.z), a.site.z);
   const col = new THREE.Color(a.color);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06; g.add(ring);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 14, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); beam.position.y = 7; g.add(beam);
@@ -337,7 +338,7 @@ let last = performance.now();
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); GFX.watch((now - last) / 1000); last = now; qeLoop(dt); update(dt); renderer.render(scene, camera); }
 function begin() {
   G.loaded = true; G.mode = 'free'; $('loading').classList.add('hidden'); $('coinN').textContent = S.coins; $('hud').classList.remove('hidden');
-  CAM.yaw = 0; GFX.restore(); CAM.x = P.x; CAM.z = P.z + 5; CAM.y = 3; if (PICK.open) { G.paused = true; return; } if (!S.warned) safety();
+  CAM.yaw = START.yaw; GFX.restore(); CAM.x = P.x + Math.sin(CAM.yaw) * 5; CAM.z = P.z + Math.cos(CAM.yaw) * 5; CAM.y = 3; CITYLIVE.settle(P.x, P.z); if (PICK.open) { G.paused = true; return; } if (!S.warned) safety();
 }
 $('hud').classList.add('hidden');
 G.begin = begin;
