@@ -128,18 +128,20 @@
     id: 'delivery', name: 'ZipDabba Delivery', blurb: 'Deliver 3 orders', color: '#ff5a2a', site: { x: 0, z: 0 }, carrying: true,
     targets() { return st && st.cur ? [st.cur] : []; },
     enter(api) {
-      const pick = []; const pool = DROPS.slice(); while (pick.length < 3) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-      st = { drops: pick, i: 0, time: 150, cur: pick[0], earned: 0, done: 0, tips: 0 };
+      const pick = [DROPS[Math.floor(Math.random() * DROPS.length)]], far = TOWN.lots.filter(l => l.style === 'shop' && l.b); // first order in the bazaar, the next two across the city
+      while (pick.length < 3) { const l = far[Math.floor(Math.random() * far.length)], b = l.b, q = pick[pick.length - 1], n = l.face, x = n === 'w' ? b.x0 - .9 : n === 'e' ? b.x1 + .9 : (b.x0 + b.x1) / 2, z = n === 'n' ? b.z0 - .9 : n === 's' ? b.z1 + .9 : (b.z0 + b.z1) / 2, d = Math.hypot(x - q.x, z - q.z); if (d < 130 || d > 330) continue; const road = CITY.roadAt(x, z), ar = CITY.area(x, z); pick.push({ x, z, cx: x, cz: z, name: `Shop ${1 + Math.floor(Math.random() * 90)}, ${road ? road + ', ' : ''}${ar}` }); }
+      let total = 70, px = P.x, pz = P.z; for (const q of pick) { total += LIFE.route(px, pz, q.x, q.z).len / 4.2; px = q.x; pz = q.z; } total = Math.round(total);
+      st = { drops: pick, i: 0, time: total, total, cur: pick[0], earned: 0, done: 0, tips: 0 };
       if (!parcel) { parcel = box(T(0xc8a06a, { r: .9 }), .42, .32, .34, 0, .18, -.28, null); box(T(0xe8461e, { r: .6 }), .44, .06, .1, 0, .0, 0, parcel); box(T(0xffffff, { r: .7 }), .14, .1, .01, .05, .06, -.17, parcel); }
       hero.J.chest.add(parcel); parcel.position.set(0, .0, -.27); parcel.visible = true;
       if (!cust) { cust = makeHuman('meena'); scene.add(cust.root); }
-      placeCust(); toast('ORDER #1 PICKED UP'); update_hud();
+      placeCust(); toast('ORDER #1 PICKED UP. AN AUTO IS FASTER'); update_hud();
     },
     update(dt, api) {
       st.time -= dt; const d = st.cur; const dist = Math.hypot(P.x - d.x, P.z - (d.z)); cust.animate(dt, dist < 6 ? 'wave' : 'idle', {}, 0);
       cust.root.rotation.y = Math.atan2(P.x - cust.root.position.x, P.z - cust.root.position.z);
       if (st.time <= 0) return finish(api, true);
-      if (dist < 2.2) { const speedBonus = Math.round(clamp(st.time / 150, 0, 1) * 25); st.earned += 30 + speedBonus; st.done++; SFX.coin(); toss(P.x, P.z, cust.root.position.x, cust.root.position.z); toast('DELIVERED  +' + (30 + speedBonus)); st.i++; if (st.i >= 3) return finish(api, false); st.cur = st.drops[st.i]; placeCust(); }
+      if (dist < 2.2) { const speedBonus = Math.round(clamp(st.time / st.total, 0, 1) * 25); st.earned += 30 + speedBonus; st.done++; SFX.coin(); toss(P.x, P.z, cust.root.position.x, cust.root.position.z); toast('DELIVERED  +' + (30 + speedBonus)); st.i++; if (st.i >= 3) return finish(api, false); st.cur = st.drops[st.i]; placeCust(); }
       updateTossed(dt); update_hud();
       // marker beam at target
       beam.position.set(st.cur.x, 0, st.cur.z); beam.visible = true; beam.children[0].scale.setScalar(1 + Math.sin(G.t * 4) * .06);
@@ -148,7 +150,7 @@
   };
   const beam = new THREE.Group(); { const col = new THREE.Color('#ffe45e'); const r = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.5, 36), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.y = .08; beam.add(r);
     const b = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 12, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); b.position.y = 6; beam.add(b); beam.visible = false; scene.add(beam); }
-  function placeCust() { cust.root.visible = true; const d = st.cur; cust.root.position.set(d.x + (d.x < 0 ? 1.2 : -1.2), 0, d.z); }
+  function placeCust() { cust.root.visible = true; const d = st.cur; if (d.cx !== undefined) cust.root.position.set(d.cx, groundY(d.cx, d.cz), d.cz); else cust.root.position.set(d.x + (d.x < 0 ? 1.2 : -1.2), 0, d.z); }
   function update_hud() { const m = Math.max(0, Math.ceil(st.time)); document.getElementById('objective').innerHTML = `<b>ZipDabba</b> · order ${st.i + 1} of 3<span class="big">${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</span>${st.cur.name}<br>Distance: ${Math.round(Math.hypot(P.x - st.cur.x, P.z - st.cur.z))} m`; document.getElementById('objective').classList.remove('hidden'); }
   function finish(api, late) { const coins = st.earned + (st.done === 3 ? 30 : 0); api.finish({ title: late ? 'Time is up' : 'All orders delivered', lines: [`Orders delivered: ${st.done} of 3`, `Time left: ${Math.max(0, Math.round(st.time))} s`, late ? 'Customers are hungry. Try a shortcut next time.' : 'Five stars from everyone'], coins, best: st.done * 100 + Math.max(0, Math.round(st.time)) }); }
   ACT.site = { x: SITES.hub ? SITES.hub.door.x : -9.6, z: SITES.hub ? SITES.hub.door.z : 22 };

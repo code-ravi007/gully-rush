@@ -12,6 +12,7 @@ function inSidewalk(x, z) {
   return false;
 }
 function groundY(x, z) {
+  if (Math.abs(x) > 110.8 || Math.abs(z) > 110.8) return CITYLIVE.height(x, z);
   let h = inSidewalk(x, z) ? .12 : 0;
   for (const b of HF) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.h > h) h = b.h;
   for (const u of HUMPS) { const d = Math.abs(z - u.z); if (d < u.hw && Math.abs(x) < RW / 2) { const k = Math.cos(d / u.hw * Math.PI / 2); h = Math.max(h, u.h * k * k); } }

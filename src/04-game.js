@@ -63,13 +63,14 @@ function settings(fromPause) {
   $('sClr').onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith('ggr_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} S.coins = 0; S.best = {}; $('coinN').textContent = 0; $('sClr').textContent = 'Erased'; };
   $('sBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); };
 }
-function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
-  $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
-function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
+function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mCity">City map</button><button class="btn alt sm" id="mIndia">India map</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
+  $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mCity').onclick = () => { closeModal(); G.paused = false; openMap(); }; $('mIndia').onclick = () => { closeModal(); indiaMap(true); }; $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
+function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b> or tap the small map: open the city map. Tap a place on it to get a route.</li><li><b>N</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
 function credits(fromPause) {
-  modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, Sharmaji's mohalla, every shop name, sign, character and company in it (including ZipDabba) are fictional. Any resemblance to real people, places, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
+  modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, every shop name, sign, character and company in it (including ZipDabba) are fictional. Delhi here is a small, simplified version made for play, inspired by the real city; it is not an accurate map or a copy of real buildings or businesses. Any resemblance to real people, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
   <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, props and music are made by the game.</p>
   <p><b>Models (CC BY 4.0):</b> "Autorikshaw - Indian Tuk Tuk" by bhagathartworks (sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d) and "Indian street shop" by nayan pachori (sketchfab.com/3d-models/indian-street-shop-a7476a895cb841709ccbd5d9d8b96f36), both on Sketchfab, licensed under Creative Commons Attribution. Resized and compressed for the game.</p>
+  <p><b>India map:</b> outline from Natural Earth (naturalearthdata.com), India point of view, public domain, simplified. For play only, not for navigation or legal use.</p>
   <p><b>People and animals:</b> avatars, animals and motion-capture clips from the Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), MIT licence, Copyright (c) 2020 Microsoft. Textures were resized and one jacket logo was painted out. The characters in this game are fictional.</p>
   <p><b>Libraries:</b> three.js r160 (MIT, text below) and cannon-es physics (MIT, Copyright (c) 2015 cannon.js authors and Pedro Sousa).</p><pre>The MIT License
 
@@ -108,7 +109,7 @@ function updateNPCs(dt) {
     if (n.wait > 0) { n.wait -= dt; sp = 0; } else { n.t += n.dir * n.sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
     let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (n.axis === 'x') { x = n.off; z = n.t; }
-    n.h.root.position.set(x, 0, z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
+    n.h.root.position.set(x, groundY(x, z), z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
     const far = Math.hypot(x - P.x, z - P.z); n.h.root.visible = far < (LOW ? 38 : 60); if (n.h.root.visible) n.h.animate(dt, sp > .1 ? 'walk' : 'idle', {}, sp);
   }
 }
@@ -150,14 +151,15 @@ function inputVec() {
 }
 function resolve(x, z, r) {
   for (let k = 0; k < 2; k++) {
-    for (const c of COLL) {
+    for (const c of TOWN.near(x, z)) {
       if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue;
       const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); let dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
       if (d < r) { if (d < 1e-4) { const pl = [x - c.x0, c.x1 - x, z - c.z0, c.z1 - z], mi = pl.indexOf(Math.min(...pl)); if (mi === 0) x = c.x0 - r; else if (mi === 1) x = c.x1 + r; else if (mi === 2) z = c.z0 - r; else z = c.z1 + r; } else { x = cx + dx / d * r; z = cz + dz / d * r; } }
     }
     for (const n of NPCS) { const q = n.h.root.position; if (!n.h.root.visible) continue; const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), rr = r + .32; if (d < rr && d > 1e-4) { x = q.x + dx / d * rr; z = q.z + dz / d * rr; } }
   }
-  return [clamp(x, -WORLD.R, WORLD.R), clamp(z, -WORLD.R, WORLD.R)];
+  if (!G.veh || r < .9) [x, z] = LIFE.hit(x, z, r); else [x, z] = LIFE.hit(x, z, .6);
+  return [clamp(x, TOWN.B.x0, TOWN.B.x1), clamp(z, TOWN.B.z0, TOWN.B.z1)];
 }
 let stepSide = 0;
 function updatePlayer(dt, locked) {
@@ -194,7 +196,7 @@ function updatePlayer(dt, locked) {
 }
 
 // ---------- camera ----------
-function camBlocked(x, y, z) { if (y > 10) return false; for (const c of COLL) if (x > c.x0 - .25 && x < c.x1 + .25 && z > c.z0 - .25 && z < c.z1 + .25) return true; return false; }
+function camBlocked(x, y, z) { if (y > 10) return false; for (const c of TOWN.near(x, z)) if (y < (c.h === 0 ? 1.5 : 10) && x > c.x0 - .25 && x < c.x1 + .25 && z > c.z0 - .25 && z < c.z1 + .25) return true; return false; }
 function updateCamera(dt) {
   const asp = camera.aspect, fov = clamp(2 * Math.atan(.62 / asp) * 180 / Math.PI + 12, 52, 78);
   if (G.camOverride) {
@@ -214,47 +216,26 @@ function updateCamera(dt) {
   camera.fov = damp(camera.fov, fov + (S.reduce ? 0 : clamp(P.speed - 4, 0, 3) * 1.2), 5, dt); camera.updateProjectionMatrix();
 }
 
-// ---------- minimap ----------
-const mm = $('minimap'), mx = mm.getContext('2d'), MM = 104, SC = MM / 210; let mmBase = null;
-function drawMinimapBase() {
-  const c = document.createElement('canvas'); c.width = c.height = MM * 2; const g = c.getContext('2d'); g.scale(2, 2); g.fillStyle = 'rgba(38,30,40,.62)'; g.fillRect(0, 0, MM, MM);
-  const X = v => MM / 2 + v * SC, Z = v => MM / 2 + v * SC; g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X(-RW / 2), 0, RW * SC, MM); g.fillRect(0, Z(-CROSS / 2), MM, CROSS * SC);
-  g.fillStyle = 'rgba(205,160,110,.45)'; g.fillRect(X(20), Z(-60), 44 * SC, 50 * SC);
-  g.fillStyle = 'rgba(255,255,255,.1)'; for (const b of COLL) if (b.x1 - b.x0 > 5 && b.z1 - b.z0 > 5) g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * SC, (b.z1 - b.z0) * SC); mmBase = c;
-}
-function drawMinimap() {
-  if (!mmBase) drawMinimapBase(); mx.clearRect(0, 0, MM, MM); mx.save(); mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2, 0, 7); mx.clip();
-  const X = v => MM / 2 + v * SC, px0 = X(P.x), pz0 = X(P.z);
-  // player stays in the centre and the map turns with the camera, so "up" on the map is always "forward" on screen
-  mx.translate(MM / 2, MM / 2); mx.rotate(CAM.yaw); mx.translate(-px0, -pz0); mx.drawImage(mmBase, 0, 0, MM, MM);
-  const dots = [];
-  for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; if (a.site && !a.disabled && a.marker.g.visible) dots.push([a.site.x, a.site.z, a.color]); }
-  if (G.act && G.act.targets) for (const t of G.act.targets()) dots.push([t.x, t.z, '#ffe45e']);
-  const rim = MM / 2 - 7;
-  for (const [x, z, col] of dots) { let rx = (x - P.x) * SC, rz = (z - P.z) * SC; const d = Math.hypot(rx, rz), far = d > rim; if (far) { rx *= rim / d; rz *= rim / d; }   // far targets stick to the rim so there is always a direction
-    mx.fillStyle = col; mx.beginPath(); mx.arc(px0 + rx, pz0 + rz, far ? 3.4 : 4, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 1.5; mx.stroke(); }
-  mx.translate(px0, pz0); mx.rotate(-P.heading); mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -6); mx.lineTo(4.5, 5); mx.lineTo(0, 2.5); mx.lineTo(-4.5, 5); mx.closePath(); mx.fill(); mx.restore();
-  mx.strokeStyle = 'rgba(255,255,255,.5)'; mx.lineWidth = 2; mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2 - 1, 0, 7); mx.stroke();
-}
 // on-screen arrow to the current objective (delivery drop, activity marker) with the distance
 function updateNav() {
-  const el = $('nav'); let t = null;
-  if (G.act && G.act.targets) { const l = G.act.targets(); if (l.length) t = l[0]; }
+  const el = $('nav'), t = navTarget();
   if (!t) { el.classList.add('hidden'); return; }
-  const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d < 4) { el.classList.add('hidden'); return; }
+  let dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz), run = d; if (d < 4) { el.classList.add('hidden'); return; }
+  if (NAV.route && d > 25) { run = Math.max(d, NAV.route.len); const q = NAV.route.pts; let left = 14, i = 1, x = P.x, z = P.z; for (; i < q.length; i++) { const l = Math.hypot(q[i][0] - x, q[i][1] - z); if (l > left) { x += (q[i][0] - x) / l * left; z += (q[i][1] - z) / l * left; break; } left -= l; [x, z] = q[i]; } dx = x - P.x; dz = z - P.z; } // point along the streets, not through the houses
   const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), fwd = dx * fx + dz * fz, right = dx * -fz + dz * fx;   // target in camera space
-  el.classList.remove('hidden'); $('navA').style.transform = `rotate(${Math.atan2(right, fwd)}rad)`; $('navT').textContent = Math.round(d) + ' m';
+  el.classList.remove('hidden'); $('navA').style.transform = `rotate(${Math.atan2(right, fwd)}rad)`; $('navT').textContent = Math.round(run) + ' m';
 }
 
 
 // ---------- riding the auto-rickshaws ----------
 function nearAuto() { if (!window.AUTOS || G.veh) return null; let best = null, bd = 2.7; for (const a of AUTOS) { if (!a.meshes) continue; const d = Math.hypot(a.meshes[0].position.x - P.x, a.meshes[0].position.z - P.z); if (d < bd) { bd = d; best = a; } } return best; }
 function mount(a) {
+  if (!a.rider) { a.rider = LIFE.sitter(4); a.meshes[0].add(a.rider); } a.rider.visible = true; a.used = 1;
   G.veh = a; a.v = 0; a.h = a.meshes[0].rotation.y; hero.root.visible = false; P.vx = P.vz = 0; P.speed = 0; SFX.ui(); $('prompt').classList.add('hidden');
   a.hp = hero.root.position.clone(); toast('DRIVING: W GAS, A D STEER, E GET OFF');
 }
 function dismount() {
-  const a = G.veh; if (!a) return; const m = a.meshes[0]; G.veh = null; a.v = 0;
+  const a = G.veh; if (!a) return; const m = a.meshes[0]; G.veh = null; a.v = 0; if (a.rider) a.rider.visible = false;
   const lx = Math.cos(a.h) * -1.3, lz = Math.sin(a.h) * 1.3; let [nx, nz] = resolve(m.position.x + lx, m.position.z + lz, .38);   // step off on the driver's left
   P.x = nx; P.z = nz; P.y = groundY(nx, nz); P.vx = P.vz = 0; P.heading = a.h; P.onGround = true; hero.root.visible = true; hero.root.position.set(P.x, P.y, P.z); SFX.ui();
 }
@@ -282,7 +263,7 @@ function update(dt) {
   if (!G.paused) {
     const locked = G.act && G.act.lockMove;
     if (G.veh) updateVehicle(dt); else if (!(G.act && G.act.hideHero)) updatePlayer(dt, locked);
-    updateNPCs(dt);
+    updateNPCs(dt); LIFE.update(dt);
     physStep(dt, P.x, P.y, P.z);
     if (G.act && G.act.update) G.act.update(dt, actAPI);
     // markers
@@ -291,6 +272,7 @@ function update(dt) {
     if (G.veh) nm = { id: '__off', name: 'Get off', blurb: 'leave the auto-rickshaw' }; else if (!nm) { const na = nearAuto(); if (na) nm = { id: '__ride', name: 'Auto-rickshaw', blurb: 'drive it', auto: na }; }
     if (nm) { pr.classList.remove('hidden'); $('promptT').textContent = nm.name + ' - ' + nm.blurb; G.prompt = nm; } else { pr.classList.add('hidden'); G.prompt = null; }
   }
+  CITYLIVE.update(P.x, P.z);
   updateCamera(G.paused ? 0 : dt);
   sun.position.set(P.x - 30, 38, P.z + 26); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
   updateDust(P.x, P.z, G.t);
@@ -301,19 +283,21 @@ function update(dt) {
 // ---------- input ----------
 addEventListener('keydown', e => {
   if (e.repeat && e.key !== 'q' && e.key !== 'e') return; const k = e.key; audioInit();
+  if (BIG.open) { if (k === 'Escape' || k === 'm' || k === 'M') closeMap(); return; }
   if (G.modalOpen) { if (k === 'Escape' && $('modal').dataset.noclose !== '1') closeModal(); return; }
   keys[k.length === 1 ? k.toLowerCase() : k] = true;
   if (k === ' ') { e.preventDefault(); P.jumpBuf = .15; if (G.act && G.act.input) G.act.input('action', actAPI); }
   else if ((k === 'e' || k === 'E' || k === 'Enter') && G.prompt) usePrompt();
   else if (k === 'p' || k === 'P' || k === 'Escape') { if (!G.paused) pauseMenu(); }
-  else if (k === 'm' || k === 'M') { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; }
+  else if (k === 'm' || k === 'M') openMap();
+  else if (k === 'n' || k === 'N') { S.sound = !S.sound; store.set('sound', S.sound); if (AU.master) AU.master.gain.value = S.sound ? .5 : 0; }
   else if (k.startsWith('Arrow') || k === 'Shift') e.preventDefault();
 });
 addEventListener('keyup', e => { const k = e.key; keys[k.length === 1 ? k.toLowerCase() : k] = false; if (k === 'Shift') keys.Shift = false; });
 const drags = new Map(); // one entry per finger/mouse that is rotating the camera
 function lookStart(e) { drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (_) {} }
 addEventListener('pointerdown', e => {
-  audioInit(); if (e.target.closest('.btn,.card,.sw,#prompt')) return; if (G.modalOpen) return;
+  audioInit(); if (e.target.closest('.btn,.card,.sw,#prompt,#minimap')) return; if (G.modalOpen) return;
   // left 45% of the screen = move stick (touch only); a second finger anywhere else, or any finger on the right, rotates the camera
   const left = e.clientX < innerWidth * .45 && e.pointerType === 'touch' && !STICK.active;
   if (left) { STICK.active = true; STICK.id = e.pointerId; STICK.ox = e.clientX; STICK.oy = e.clientY; $('stick').style.cssText = `left:${e.clientX - 55}px;top:${e.clientY - 55}px`; $('stick').classList.remove('hidden'); }
@@ -346,7 +330,7 @@ let last = performance.now();
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; qeLoop(dt); update(dt); renderer.render(scene, camera); }
 function begin() {
   G.loaded = true; G.mode = 'free'; $('loading').classList.add('hidden'); $('coinN').textContent = S.coins; $('hud').classList.remove('hidden');
-  CAM.yaw = 0; CAM.x = P.x; CAM.z = P.z + 5; CAM.y = 3; if (!S.warned) safety(); 
+  CAM.yaw = 0; CAM.x = P.x; CAM.z = P.z + 5; CAM.y = 3; if (PICK.open) { G.paused = true; return; } if (!S.warned) safety();
 }
 $('hud').classList.add('hidden');
 G.begin = begin;

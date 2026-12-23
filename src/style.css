@@ -64,3 +64,22 @@ canvas{touch-action:none}
 #nav{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 #navA{font-size:34px;line-height:1;color:#ffe45e;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));transition:transform .08s linear}
 #navT{font-size:13px;font-weight:800;color:#fff;letter-spacing:.06em;background:rgba(20,14,10,.55);padding:2px 8px;border-radius:10px}
+
+#minimap{cursor:pointer;pointer-events:auto}
+#street{position:absolute;right:14px;top:calc(180px + env(safe-area-inset-top));width:150px;text-align:right;font-size:12px;line-height:1.35;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);pointer-events:none}
+#street b{display:block;font-size:13px}
+#bigmap{position:fixed;inset:0;z-index:6;background:#d9cfb4}#bigmap.hidden,#india.hidden{display:none}
+#bigC{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#bigTop{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top));max-width:calc(100vw - 100px);background:#fffaf0;color:#3a2a1c;border-radius:10px;padding:9px 14px;font-size:14px;box-shadow:0 3px 12px rgba(60,40,20,.3);pointer-events:none}
+#bigTop b{display:block;font-size:18px}
+#bigBtns{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:10px}
+#bigBtns .btn{background:#3a2a1c;color:#fff;backdrop-filter:none}
+#india{position:fixed;inset:0;z-index:7;background:#1f4e63;color:#fff;display:flex;flex-direction:column;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box}
+#india .ihead{text-align:center}#india h1{margin:0;font-size:26px;letter-spacing:.12em;font-weight:800}#india p{margin:4px 0 6px;font-size:16px;min-height:22px}
+#indiaMap{flex:1;min-height:0;width:100%;display:flex;justify-content:center}#indiaMap svg{height:100%;width:100%;max-width:900px}
+#india .land{fill:#f1dfb6;stroke:#b98a4a;stroke-width:1.6;stroke-linejoin:round}
+#india .pin{cursor:pointer;outline:none}#india .hit{fill:transparent}#india text{font:600 17px system-ui,sans-serif;fill:#6d5a41;paint-order:stroke;stroke:#f7ebcd;stroke-width:4px;stroke-linejoin:round}
+#india .dot{fill:#a08c6c;stroke:#fff;stroke-width:2}#india .open .dot{fill:#d3202f;stroke-width:3}#india .open text{font-size:25px;font-weight:800;fill:#a3121f}
+#india .pulse{fill:none;stroke:#d3202f;stroke-width:3;animation:pls 1.8s ease-out infinite}@keyframes pls{from{r:9px;opacity:.9}to{r:28px;opacity:0}}
+#india .pin:focus-visible .dot{stroke:#1f4e63;stroke-width:4}
+@media (prefers-reduced-motion:reduce){#india .pulse{animation:none}}

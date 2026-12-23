@@ -16,13 +16,13 @@ function plane(w, d, mat, x, z, y, rep) {
 }
 // ground: main road, cross road, sidewalks, intersection, maidan
 (function ground() {
-  const L = WORLD.R + 6;
+  const L = 114.5, L2 = 110.8; // up to the ring roads of the wider city
   plane(RW, L * 2, asphalt, 0, 0, 0, 5); plane(L * 2, CROSS, asphalt, 0, 0, .001, 5);
   for (const s of [-1, 1]) {
-    plane(SW, L * 2, paving, s * (RW / 2 + SW / 2), 0, .12, 3);   // main road sidewalks (raised kerb)
+    plane(SW, L2 * 2, paving, s * (RW / 2 + SW / 2), 0, .12, 3);   // main road sidewalks (raised kerb)
   }
-  for (const s of [-1, 1]) { plane(L - RW / 2 - SW, SW, paving, s * 0 + (L + RW / 2 + SW) / 2, s * (CROSS / 2 + SW / 2), .12, 3); plane(L - RW / 2 - SW, SW, paving, -(L + RW / 2 + SW) / 2, s * (CROSS / 2 + SW / 2), .12, 3); }
-  const back = plane(400, 400, photoMat('dirt', 6, { tint: 0xb89a7a }), 0, 0, -.02, 6);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) plane(L2 - RW / 2 - SW, SW, paving, t * (L2 + RW / 2 + SW) / 2, s * (CROSS / 2 + SW / 2), .12, 3);
+  const back = plane(228, 228, photoMat('dirt', 6, { tint: 0xb89a7a }), 0, 0, -.02, 6);
   // intersection corners get a patch of paving so sidewalks connect
   // maidan (gully cricket ground)
   plane(44, 50, dirtM, 42, -34, .02, 4);
@@ -190,9 +190,6 @@ function building(x0, z0, w, d, floors, face, opt) {
     if (s === 1 && side === -1) continue;                            // north-east is the maidan
     row(xa, xb, (xx, w) => { const x = s * xx - (s === -1 ? w : 0); building(x, side === 1 ? fz : fz - 12, w, 12, hs(), side === 1 ? '-z' : '+z'); });
   }
-  // end walls so you cannot see out of the world
-  for (const s of [-1, 1]) { building(-30, s * (WORLD.R + 6) - (s === 1 ? 0 : 14), 60, 14, 6, s === 1 ? '-z' : '+z'); }
-  for (const s of [-1, 1]) { building(s * (WORLD.R + 6) - (s === 1 ? 0 : 14), -30, 14, 60, 6, s === 1 ? '-x' : '+x'); }
   // blocks behind frontage so the sides are not hollow
   // maidan boundary wall (low, weathered), with a gap facing the cross road
   const wall = photoMat('brick_wall_005', 3, { tint: 0xe0b9a0 });

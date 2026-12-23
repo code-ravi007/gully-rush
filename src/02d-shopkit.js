@@ -28,7 +28,7 @@ const KIT = (() => {
   tile(U.cloth, g => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x, 0, 5, 128); g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(x + 5, 0, 4, 128); } for (let y = 0; y < 128; y += 3) { g.fillStyle = 'rgba(0,0,0,.035)'; g.fillRect(0, y, 128, 1); } });
   tile(U.glass, g => { const l = g.createLinearGradient(0, 0, 128, 128); l.addColorStop(0, '#dfeaee'); l.addColorStop(.45, '#8fa7b0'); l.addColorStop(.5, '#eef6f8'); l.addColorStop(.6, '#879ea8'); l.addColorStop(1, '#b9cbd2'); g.fillStyle = l; g.fillRect(0, 0, 128, 128); });
   // ----- 48 product fronts (all brands invented) -----
-  const NM = ['SONA CHAI', 'KURKURA', 'NEEM SOAP', 'TOOFAN', 'MIRCHI', 'HALDI', 'BISKUT', 'RANI ATTA', 'DESI GHEE', 'NAMAK', 'CHIPSY', 'SAFEDI', 'GLUCO', 'MASALA', 'BESAN', 'PAPAD'], PC = [['#c4281c', '#ffd23c'], ['#1d5fa8', '#fff'], ['#e39a16', '#7a1510'], ['#1f7a43', '#fff3b0'], ['#7a2a86', '#ffe27a'], ['#e9e3d0', '#b3261c'], ['#0f8a94', '#fff'], ['#d8481c', '#fff'], ['#f0c419', '#1c4f94'], ['#a51f4e', '#ffe9c9']];
+  const NM = ['SONA CHAI', 'CHATPATA', 'NEEM SOAP', 'TOOFAN', 'MIRCHI', 'HALDI', 'BISKUT', 'RANI ATTA', 'DESI GHEE', 'NAMAK', 'CHIPSY', 'SAFEDI', 'GLUCO', 'MASALA', 'BESAN', 'PAPAD'], PC = [['#c4281c', '#ffd23c'], ['#1d5fa8', '#fff'], ['#e39a16', '#7a1510'], ['#1f7a43', '#fff3b0'], ['#7a2a86', '#ffe27a'], ['#e9e3d0', '#b3261c'], ['#0f8a94', '#fff'], ['#d8481c', '#fff'], ['#f0c419', '#1c4f94'], ['#a51f4e', '#ffe9c9']];
   for (let i = 0; i < GN; i++) tile(G0 + i, g => { const [a, b] = PC[(i * 7 + (i >> 3)) % PC.length], kind = i % 4; g.fillStyle = a; g.fillRect(0, 0, 128, 128);
     g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(0, 128); g.lineTo(0, 70); g.bezierCurveTo(40, 40, 80, 110, 128, 60); g.lineTo(128, 128); g.fill();
     g.fillStyle = b; if (kind === 0) { g.beginPath(); g.ellipse(64, 40, 56, 22, -.12, 0, 7); g.fill(); } else if (kind === 1) g.fillRect(0, 20, 128, 40); else if (kind === 2) { g.beginPath(); g.moveTo(4, 22); g.lineTo(124, 14); g.lineTo(118, 56); g.lineTo(10, 60); g.fill(); } else { g.fillRect(8, 16, 112, 44); }
@@ -36,6 +36,7 @@ const KIT = (() => {
     const fc = ['#d98b2b', '#f2dfae', '#8e4a1f', '#d8b04a', '#5e8f3a', '#e8e0d0'][i % 6]; for (let k = 0; k < 9; k++) { g.fillStyle = k % 3 ? fc : 'rgba(255,255,255,.65)'; g.beginPath(); g.ellipse(34 + hash(k + i) * 60, 82 + hash(k * 2 + i) * 24, 9, 6, hash(k) * 3, 0, 7); g.fill(); }
     g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(8, 113, 34, 7); g.fillStyle = b; g.fillRect(94, 108, 26, 13);
     const l = g.createLinearGradient(0, 0, 128, 0); l.addColorStop(0, 'rgba(0,0,0,.38)'); l.addColorStop(.18, 'rgba(255,255,255,.18)'); l.addColorStop(.4, 'rgba(0,0,0,0)'); l.addColorStop(.85, 'rgba(0,0,0,.05)'); l.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = l; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, 128, 4); g.fillRect(0, 122, 128, 6); speck(g, 128, 128, 40, .2, i); });
+  for (let k = 0; k < 64; k++) { cx.fillStyle = k % 2 ? '#e2b632' : '#24221f'; cx.fillRect(k * 32, 2016, 32, 32); } speck(cx, 2048, 0, 0, 0, 0); cx.save(); cx.translate(0, 2016); speck(cx, 2048, 32, 1600, .35, 31); cx.restore(); // painted kerb strip
   let ready = false; const uvT = i => uvOf(tileR(i));
   function paintShops() { if (ready) return; ready = true; // signboards and room back walls, one per trade
     const list = SHOPS.concat([['ZIPDABBA DELIVERY HUB', 'डिलीवरी', '#e8461e']]);
@@ -53,8 +54,8 @@ const KIT = (() => {
     const o = { map: tex, vertexColors: true, side: THREE.FrontSide }; if (k === 'cut') { o.alphaTest = .45; o.side = THREE.DoubleSide; } if (k === 'int') { o.emissive = new THREE.Color(0xffe2b8); o.emissiveMap = tex; o.emissiveIntensity = LOW ? .3 : .1; } if (!LOW) { o.roughness = .82; o.metalness = 0; }
     return mats[k] = LOW ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial(o); }
   // ----- geometry writer in a local frame: u = along the facade, y = up, v = out towards the street -----
-  let F = null; const col = new THREE.Color();
-  function frame(x, z, rot) { F = { x, z, c: Math.cos(rot), s: Math.sin(rot), key: Math.floor(x / CELL) + '|' + Math.floor(z / CELL) }; }
+  let F = null, one = false; const col = new THREE.Color();
+  function frame(x, z, rot) { F = { x, z, c: Math.cos(rot), s: Math.sin(rot), key: one ? '' : Math.floor(x / CELL) + '|' + Math.floor(z / CELL) }; }
   function buf(k) { const id = k + '|' + F.key; let b = bufs.get(id); if (!b) bufs.set(id, b = { k, p: [], n: [], t: [], c: [], i: [] }); return b; }
   function quad(k, a, b, c, d, n, uv, hex, sh) { // corners: bottom-left, bottom-right, top-right, top-left (counter-clockwise from outside); sh = [bottom, top] shading
     const B = buf(k), o = B.p.length / 3; col.setHex(hex === undefined ? 0xffffff : hex); const s0 = sh ? sh[0] : 1, s1 = sh ? sh[1] : 1;
@@ -95,7 +96,7 @@ const KIT = (() => {
     for (const sx of [-1, 1]) bx('ext', sx * (w / 2 - .06), 0, -.04, .16, 2.78, .2, U.plaster, [0xcfc3ae, 0xb9c4c0, 0xd8b99a][sd % 3], 'flrk'); // pillars
     bx('ext', 0, 0, -.1 + .2, w - .1, fl, .34, U.floor, 0xb5aa9a, 'ft'); // threshold step
     const ribs = (y0, y1) => { const nx = LOW ? 2 : 3, wd = (w - .24) / nx, c = [0xffffff, 0x9fc0cc, 0xd9b38a, 0xa9c49a][Math.floor(H(sd, 6) * 4)]; let y = y1; while (y > y0 + .01) { const hh = Math.min(.9, y - y0); for (let j = 0; j < nx; j++) { const uv = uvT(U.shutter), v0 = uv[3] - (uv[3] - uv[1]) * hh / .9; quad('ext', [-w / 2 + .12 + j * wd, y - hh, -.06], [-w / 2 + .12 + (j + 1) * wd, y - hh, -.06], [-w / 2 + .12 + (j + 1) * wd, y, -.06], [-w / 2 + .12 + j * wd, y, -.06], [0, 0, 1], [uv[0], v0, uv[2], uv[3]], c, y1 - y < .1 ? [1, .6] : undefined); } y -= hh; } bx('ext', 0, y0, -.05, w - .22, .07, .06, U.metal, 0x5c5c5c, 'ftb'); };
-    spots.push({ x: F.x, z: F.z, rot: Math.atan2(F.s, F.c), shut, en }); spill(w, sd, shut);
+    if (!one) spots.push({ x: F.x, z: F.z, rot: Math.atan2(F.s, F.c), shut, en }); spill(w, sd, shut);
     if (shut) { ribs(fl, top + .06); for (const sx of [-1, 1]) bx('ext', sx * .7, fl + .03, 0, .1, .12, .06, U.metal, 0x8a6a2a); if (H(sd, 8) > .4) { bx('ext', -.6, fl, .3, .5, .38, .36, U.carton); bx('ext', -.55, fl + .38, .3, .42, .3, .32, U.carton, 0xe6d6bc); } return; }
     // the room: back wall photo-wall of stock, side walls, floor, ceiling, rolled shutter drum
     quad(I, [-hw, fl, .05 - D], [hw, fl, .05 - D], [hw, top + .1, .05 - D], [-hw, top + .1, .05 - D], [0, 0, 1], uvOf(backR(s)), 0xe8dcc8, [.5, .85]);
@@ -126,7 +127,7 @@ const KIT = (() => {
       if (!/MEDICAL|STATION/.test(en)) { const gc = [0xf2ead6, 0xd9a441, 0xb5532c, 0x8a9a4a, 0xe8d9b0, 0x7a4a2c]; for (let j = 0; j < 4; j++) sackOf(-w / 2 + .5 + j * .56 + (j > 1 ? w - 2.7 : 0), .1, fl, gc[(sd + j) % 6], sd + j); } else for (let j = 0; j < 3; j++) bx('ext', w / 2 - .5 - j * .1, fl + j * .3, .05, .5 - j * .04, .3, .36, U.carton, j % 2 ? 0xe8d8c0 : 0xffffff); }
   }
   // ----- facade parts for one bay of the upper floors -----
-  function facade(w, floors, sd, v) { const wx = w * 96 / 256; for (let f = 0; f < floors; f++) { const y = 3.6 + f * 3.3, wt = y + 2.65, wb = y + .96, q = sd * 3 + f;
+  function facade(w, floors, sd, v, base) { base = base === undefined ? 3.6 : base; const wx = w * 96 / 256; for (let f = 0; f < floors; f++) { const y = base + f * 3.3, wt = y + 2.65, wb = y + .96, q = sd * 3 + f;
       const tone = [0xe8dcc4, 0xd9c8b0, 0xcfd4cc][sd % 3]; const cw = wx + .7; // concrete sunshade (chajja), sloping down to the street
       quad('ext', [-cw / 2, wt + .1, .62], [cw / 2, wt + .1, .62], [cw / 2, wt + .3, 0], [-cw / 2, wt + .3, 0], [0, .95, .3], uvT(U.plaster), tone, [.8, .95]); quad('ext', [-cw / 2, wt + .02, .62], [cw / 2, wt + .02, .62], [cw / 2, wt + .1, .62], [-cw / 2, wt + .1, .62], [0, 0, 1], uvT(U.plaster), tone); quad('ext', [-cw / 2, wt + .2, 0], [cw / 2, wt + .2, 0], [cw / 2, wt + .02, .62], [-cw / 2, wt + .02, .62], [0, -1, 0], uvT(U.plaster), tone, [.5, .6]);
       bx('ext', 0, wb - .12, .08, wx + .3, .1, .16, U.plaster, tone, 'flrtb');
@@ -134,7 +135,13 @@ const KIT = (() => {
         const m = Math.floor(H(q, 1) * 5); for (let j = 0; j < m; j++) { const u = -bwid / 2 + .35 + j * .55, L = .55 + H(q, j) * .4; quad('cut', [u, by + 1.1 - L, bd + .02], [u + .42, by + 1.1 - L * .95, bd + .03], [u + .42, by + 1.12, bd], [u, by + 1.12, bd], [0, 0, 1], uvT(U.cloth), PAL[Math.floor(H(q, j + 5) * 9)], [.8, 1]); } }
       else if (H(q, 7) < .35) { const u = wx / 2 + .5; bx('ext', u, y + 1.0, .24, .85, .6, .36, uvT(U.ac), undefined, 'flrtb'); bx('ext', u, y + .3, .06, .035, .7, .035, U.white, 0x8a8478, 'fr'); }
       else if (H(q, 9) < .4) quad('cut', [-wx / 2, wb, .12], [wx / 2, wb, .12], [wx / 2, wt, .12], [-wx / 2, wt, .12], [0, 0, 1], uvT(U.grille), 0x33302c); }
-    const px = w / 2 - .16, H1 = 3.6 + floors * 3.3; if (sd % 2) { cyl('ext', px, 3.6, .11, .055, floors * 3.3, U.white, 0x6d6a62, 5); for (let y = 4.4; y < H1; y += 1.7) bx('ext', px, y, .08, .18, .06, .16, U.metal, 0x55524c, 'flrt'); } }
-  function flush() { for (const b of bufs.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat(b.k)); m.castShadow = b.k !== 'int' && !LOW; m.receiveShadow = true; m.userData.keep = 1; world.add(m); if (b.k === 'int') { g.computeBoundingSphere(); rooms.push(m); } } bufs.clear(); }
-  return { spots, cull, frame, shop, facade, flush, bx, cyl, ball, quad, uvT, goods, U, DEPTH, get canvas() { return cv; } };
+    const px = w / 2 - .16, H1 = base + floors * 3.3; if (sd % 2) { cyl('ext', px, base, .11, .055, floors * 3.3, U.white, 0x6d6a62, 5); for (let y = base + .8; y < H1; y += 1.7) bx('ext', px, y, .08, .18, .06, .16, U.metal, 0x55524c, 'flrt'); } }
+  // flat stand-in for a shop, used on far-away streets
+  function shopFlat(w, idx, zipless) { paintShops(); const s = idx % SHOPS.length, a = -w / 2, b = w / 2; quad('ext', [a, 0, .02], [b, 0, .02], [b, 2.76, .02], [a, 2.76, .02], [0, 0, 1], idx % 3 ? uvOf(backR(s)) : uvT(U.shutter), 0x9a9288, [.5, .8]); quad('ext', [a + .05, 2.76, .2], [b - .05, 2.76, .2], [b - .05, 3.56, .3], [a + .05, 3.56, .3], [0, -.1, .99], uvOf(signR(s), 2)); }
+  const collect = on => { one = on; };
+  function flushTo(group) { for (const b of bufs.values()) group.add(meshOf(b)); bufs.clear(); }
+  function kerb(x0, z0, x1, z1, nx, nz) { if ((x1 - x0) * nz - (z1 - z0) * nx < 0) [x0, z0, x1, z1] = [x1, z1, x0, z0]; const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 8)); F = { x: 0, z: 0, c: 1, s: 0, key: one ? '' : 'k' }; for (let k = 0; k < n; k++) { const a = k / n, b = (k + 1) / n, l = L / n / 8 * .25; quad('ext', [lerp(x0, x1, a), 0, lerp(z0, z1, a)], [lerp(x0, x1, b), 0, lerp(z0, z1, b)], [lerp(x0, x1, b), .13, lerp(z0, z1, b)], [lerp(x0, x1, a), .13, lerp(z0, z1, a)], [nx, 0, nz], [.01, 4 / 2048, .01 + l, 28 / 2048], 0xffffff); } }
+  function meshOf(b) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat(b.k)); m.castShadow = b.k !== 'int' && !LOW; m.receiveShadow = true; m.userData.keep = 1; m.userData.room = b.k === 'int'; return m; }
+  function flush() { for (const b of bufs.values()) { const m = meshOf(b); world.add(m); if (b.k === 'int') { m.geometry.computeBoundingSphere(); rooms.push(m); } } bufs.clear(); }
+  return { spots, cull, shopFlat, collect, flushTo, kerb, mat, PAL, frame, shop, facade, flush, bx, cyl, ball, quad, uvT, goods, U, DEPTH, get canvas() { return cv; } };
 })();
