@@ -4,3 +4,6 @@
 - Textures and HDRI from Poly Haven (polyhaven.com), CC0.
 - Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox): people, animals and motion clips in `assets/people/`, MIT, (c) 2020 Microsoft. Full text: `assets/people/ROCKETBOX-LICENSE.md`. Textures resized, one jacket logo painted out, FBX converted to glTF.
 - Capacitor (MIT) for the Android wrapper.
+
+- "Autorikshaw - Indian Tuk Tuk" by bhagathartworks, https://sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d, CC BY 4.0. Used as the drivable auto-rickshaw (`assets/models/tuk*.glb`, textures resized, Meshopt compressed).
+- "Indian street shop" by nayan pachori, https://sketchfab.com/3d-models/indian-street-shop-a7476a895cb841709ccbd5d9d8b96f36, CC BY 4.0. Used as the pan-shop kiosk (`assets/models/paan*.glb`).

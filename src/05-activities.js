@@ -161,14 +161,22 @@ function swapChai() { // replace the procedural stalls with the Blender-made cha
   for (const s of STALLS) { world.remove(s.g);
     for (const [geo, mat] of [[RB.chai.body.geo, RB.chai.body.mat], [RB.chai.tarp.geo, RB.chai.tarp.mats[Math.max(0, tp.indexOf(s.tarp))]]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0, s.z); m.rotation.y = s.rot; world.add(m); } }
 }
-function swapAutos() { // swap the code-built three-wheelers for the Blender-modelled auto-rickshaw
-  if (!window.AUTOS || !RB.veh) return;
-  for (const a of AUTOS) { const v = RB.veh[a.col === 0xf2c230 ? 'yellow' : 'green'] || RB.veh.yellow; if (!v) continue; world.remove(a.g);
+function swapAutos() { // swap the code-built three-wheelers for a real auto-rickshaw model (CC-BY, see THIRD_PARTY.md), else the Blender one
+  if (!window.AUTOS) return; const T = window.TUK;
+  for (const a of AUTOS) {
+    if (T) { world.remove(a.g); const g = T.instance(); const w = new THREE.Group(); g.rotation.y = TUK_YAW; w.add(g); w.position.set(a.x, 0, a.z); w.rotation.y = a.rot; scene.add(w); a.meshes = [w]; continue; }
+    if (!RB.veh) continue; const v = RB.veh[a.col === 0xf2c230 ? 'yellow' : 'green'] || RB.veh.yellow; if (!v) continue; world.remove(a.g);
     const b = new THREE.Mesh(v.body, v.bodyMat); b.castShadow = b.receiveShadow = true; const gl = new THREE.Mesh(v.glass, v.glassMat);
     for (const m of [b, gl]) { m.position.set(a.x, 0, a.z); m.rotation.y = a.rot; scene.add(m); } a.meshes = [b, gl]; }
 }
+const TUK_YAW = 0; // set after checking which way the model faces
+function addPaan() { // pan-shop kiosks (CC-BY model) along the shop fronts
+  const P2 = window.PAAN; if (!P2) return; for (const [x, z] of PAAN_SPOTS) { const w = P2.instance(); w.position.set(x, 0, z); w.rotation.y = x < 0 ? 0 : Math.PI; world.add(w); addColl(x - 1.1, x + 1.1, z - 1.2, z + 1.2); }
+}
+const PAAN_SPOTS = [[-7.3, -17], [-7.3, 43], [7.3, -17], [7.3, 62], [-7.3, -34]];
 function swapPeople() {
   try { swapAutos(); } catch (e) { console.warn('swapAutos', e); }
+  try { addPaan(); } catch (e) { console.warn('addPaan', e); }
   try { swapChai(); } catch (e) { console.warn('swapChai', e); } // replace the procedural placeholders with the Rocketbox people once they are loaded
   if (!RB.ok) { COWS.forEach(q => cow(q[0], q[1], q[2])); return; }
   const was = hero.root; scene.remove(was); hero = new RBHuman('gudu'); scene.add(hero.root); hero.root.visible = was.visible;
@@ -177,7 +185,8 @@ function swapPeople() {
   makeAnimal('Dog_Beagle_01', 7.5, 18, 2.2); makeAnimal('Goat_White_01', -7.5, -33, -.6, 1); makeAnimal('Goat_White_01', -6.6, -32, 1.1, .85);
   if (window.__g) window.__g.hero = hero;
 }
-Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load()]).then(() => {
+const q = k => /[?&]old(veh|props)/.test(location.search) ? null : k;
+Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load(), q(1) && loadProp('tuk', { length: 2.7 }).then(p => window.TUK = p).catch(e => console.warn('tuk', e)), q(1) && loadProp('paan', { length: 2.4 }).then(p => window.PAAN = p).catch(e => console.warn('paan', e))]).then(() => {
   setTimeout(() => { try { swapPeople(); } catch (e) { console.warn('swapPeople', e); RB.ok = false; } const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
 });
 if (MANUAL) {
