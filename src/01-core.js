@@ -57,7 +57,7 @@ function loadHDRI() {
   });
 }
 // lights: warm low sun with soft shadows + sky fill
-const hemi = new THREE.HemisphereLight(0xd8e4f0, LOW ? 0xb8a898 : 0xc09a80, LOW ? 2.5 : .28); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xd8e4f0, LOW ? 0xb8a898 : 0xc09a80, LOW ? 2.5 : 1.3); scene.add(hemi);
 const sun = new THREE.DirectionalLight(LOW ? 0xffdcb4 : 0xffe6c8, LOW ? 2.2 : 4.6); sun.position.set(-30, LOW ? 38 : 44, 26); scene.add(sun); scene.add(sun.target);
 sun.castShadow = !LOW; sun.shadow.mapSize.set(MED ? 1024 : 2048, MED ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3;
 const sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 140; sc.updateProjectionMatrix();
