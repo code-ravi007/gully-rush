@@ -158,6 +158,7 @@ function resolve(x, z, r) {
     }
     for (const n of NPCS) { const q = n.h.root.position; if (!n.h.root.visible) continue; const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), rr = r + .32; if (d < rr && d > 1e-4) { x = q.x + dx / d * rr; z = q.z + dz / d * rr; } }
   }
+  [x, z] = STADIUM.resolve(x, z, r);
   if (!G.veh || r < .9) [x, z] = LIFE.hit(x, z, r); else [x, z] = LIFE.hit(x, z, .6);
   return [clamp(x, TOWN.B.x0, TOWN.B.x1), clamp(z, TOWN.B.z0, TOWN.B.z1)];
 }
@@ -196,7 +197,7 @@ function updatePlayer(dt, locked) {
 }
 
 // ---------- camera ----------
-function camBlocked(x, y, z) { if (y > 10) return false; for (const c of TOWN.near(x, z)) if (y < (c.h === 0 ? 1.5 : 10) && x > c.x0 - .25 && x < c.x1 + .25 && z > c.z0 - .25 && z < c.z1 + .25) return true; return false; }
+function camBlocked(x, y, z) { if (STADIUM.solid(x, y, z)) return true; if (y > 10) return false; for (const c of TOWN.near(x, z)) if (y < (c.h === 0 ? 1.5 : 10) && x > c.x0 - .25 && x < c.x1 + .25 && z > c.z0 - .25 && z < c.z1 + .25) return true; return false; }
 function updateCamera(dt) {
   const asp = camera.aspect, fov = clamp(2 * Math.atan(.62 / asp) * 180 / Math.PI + 12, 52, 78);
   if (G.camOverride) {
@@ -263,7 +264,7 @@ function update(dt) {
   if (!G.paused) {
     const locked = G.act && G.act.lockMove;
     if (G.veh) updateVehicle(dt); else if (!(G.act && G.act.hideHero)) updatePlayer(dt, locked);
-    updateNPCs(dt); LIFE.update(dt);
+    updateNPCs(dt); LIFE.update(dt); STADIUM.update(dt);
     physStep(dt, P.x, P.y, P.z);
     if (G.act && G.act.update) G.act.update(dt, actAPI);
     // markers

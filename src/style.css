@@ -83,3 +83,6 @@ canvas{touch-action:none}
 #india .pulse{fill:none;stroke:#d3202f;stroke-width:3;animation:pls 1.8s ease-out infinite}@keyframes pls{from{r:9px;opacity:.9}to{r:28px;opacity:0}}
 #india .pin:focus-visible .dot{stroke:#1f4e63;stroke-width:4}
 @media (prefers-reduced-motion:reduce){#india .pulse{animation:none}}
+#meter{position:absolute;left:50%;bottom:calc(19vh + env(safe-area-inset-bottom));width:min(320px,74vw);height:22px;margin-left:calc(min(320px,74vw)/-2);border-radius:11px;border:2px solid #fff;background:linear-gradient(90deg,#c8372d 0 22%,#e6a52e 22% 40%,#2fa35a 40% 60%,#e6a52e 60% 78%,#c8372d 78%);pointer-events:none}
+#meter i{position:absolute;top:-7px;width:6px;height:32px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #1b1b1b}
+#meter span{position:absolute;left:0;right:0;top:30px;text-align:center;font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}

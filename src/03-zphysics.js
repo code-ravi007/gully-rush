@@ -76,6 +76,7 @@ function addProp(kind, x, z, opt) {
   for (const [x, z, k] of spots.slice(0, LOW ? 9 : spots.length)) addProp(k, x, z, k === 'drum' ? { col: [0x2f6fb0, 0xc9372c, 0x2e8a5a][(x | 0) % 3] } : null);
 })();
 // advance physics: sync player body, step, copy transforms
+PHYS.addSlab = (x, z, hx, hz) => { const b = new CANNON.Body({ mass: 0, material: PHYS.mats.pitch, shape: new CANNON.Box(new CANNON.Vec3(hx, .05, hz)) }); b.position.set(x, -.03, z); PHYS.w.addBody(b); }; // a pitch with the bounce of hard clay
 function physStep(dt, px, py, pz) {
   const pb = PHYS.player, inv = 1 / Math.max(dt, 1e-3);
   pb.velocity.set((px - pb.__prev.x) * inv, (py + .85 - pb.__prev.y) * inv, (pz - pb.__prev.z) * inv);
