@@ -196,14 +196,13 @@ function swapChai() { // replace the procedural stalls with the Blender-made cha
     for (const [geo, mat] of [[RB.chai.body.geo, RB.chai.body.mat], [RB.chai.tarp.geo, RB.chai.tarp.mats[Math.max(0, tp.indexOf(s.tarp))]]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0, s.z); m.rotation.y = s.rot; world.add(m); } }
 }
 function swapAutos() { // swap the code-built three-wheelers for a real auto-rickshaw model (CC-BY, see THIRD_PARTY.md), else the Blender one
-  if (!window.AUTOS) return; const T = window.TUK;
+  if (!window.AUTOS) return; const T = window.TUK; let two = 0, four = 0;
   for (const a of AUTOS) {
-    if (T) { world.remove(a.g); const g = T.instance(); const w = new THREE.Group(); g.rotation.y = TUK_YAW; w.add(g); w.position.set(a.x, 0, a.z); w.rotation.y = a.rot; scene.add(w); a.meshes = [w]; continue; }
-    if (!RB.veh) continue; const v = RB.veh[a.col === 0xf2c230 ? 'yellow' : 'green'] || RB.veh.yellow; if (!v) continue; world.remove(a.g);
+    if (T) { if (a.g) world.remove(a.g); const w = new THREE.Group(); w.position.set(a.x, 0, a.z); w.rotation.y = a.rot; scene.add(w); a.meshes = [w]; a.s = VEH.SPEC.tuk; VEH.dress(a, !VEH.NEW ? 'tuk' : a.two ? ['scooter', 'bike'][two++ % 2] : ['tuk', 'ambassador', 'tuk', 'maruti'][four++ % 4], VEH.job()); continue; }
+    if (!RB.veh || a.two) continue; const v = RB.veh[a.col === 0xf2c230 ? 'yellow' : 'green'] || RB.veh.yellow; if (!v) continue; world.remove(a.g);
     const b = new THREE.Mesh(v.body, v.bodyMat); b.castShadow = b.receiveShadow = true; const gl = new THREE.Mesh(v.glass, v.glassMat);
     for (const m of [b, gl]) { m.position.set(a.x, 0, a.z); m.rotation.y = a.rot; scene.add(m); } a.meshes = [b, gl]; }
 }
-const TUK_YAW = 0; // set after checking which way the model faces
 function addPaan() { // pan-shop kiosks (CC-BY model) along the shop fronts
   const P2 = window.PAAN; if (!P2) return; for (const [x, z] of PAAN_SPOTS) { const w = P2.instance(); w.position.set(x, 0, z); w.rotation.y = x < 0 ? 0 : Math.PI; world.add(w); addColl(x - 1.1, x + 1.1, z - 1.2, z + 1.2); }
 }
@@ -220,7 +219,7 @@ function swapPeople() {
   if (window.__g) window.__g.hero = hero;
 }
 const q = k => /[?&]old(veh|props)/.test(location.search) ? null : k;
-Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load(), !Q.has('noscans') && SCAN.load().catch(e => console.warn('street props', e)), q(1) && loadProp('tuk', { length: 2.7, lod: 1 }).then(p => window.TUK = p).catch(e => { console.warn('tuk', e); return RB.loadRick(); }), q(1) && loadProp('paan', { length: 2.4 }).then(p => window.PAAN = p).catch(e => console.warn('paan', e))]).then(() => {
+Promise.all([Promise.race([loadHDRI(), new Promise(r => setTimeout(r, 12000))]), RB.load(), !Q.has('noscans') && SCAN.load().catch(e => console.warn('street props', e)), q(1) && loadProp('tuk', { length: 2.7, lod: 1 }).then(p => { window.TUK = p; return VEH.load('tuk'); }).catch(e => { console.warn('tuk', e); return RB.loadRick(); }), q(1) && loadProp('paan', { length: 2.4 }).then(p => window.PAAN = p).catch(e => console.warn('paan', e))]).then(() => {
   setTimeout(() => { try { swapPeople(); } catch (e) { console.warn('swapPeople', e); RB.ok = false; } SCAN.bazaar(); const n = bakeWorld(); window.__baked = n; begin(); if (MANUAL) window.__ready = true; }, 300);
 });
 if (MANUAL) {

@@ -65,11 +65,11 @@ function settings(fromPause) {
 }
 function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mCity">City map</button><button class="btn alt sm" id="mIndia">India map</button><button class="btn alt sm" id="mAlb">Photo album</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mGfx">Graphics</button><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
   $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mCity').onclick = () => { closeModal(); G.paused = false; openMap(); }; $('mIndia').onclick = () => { closeModal(); indiaMap(true); }; $('mAlb').onclick = () => PHOTOS.show(pauseMenu); $('mGfx').onclick = () => GFX.open(pauseMenu); $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
-function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b> or tap the small map: open the city map. Tap a place on it to get a route.</li><li><b>N</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
+function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b> or tap the small map: open the city map. Tap a place on it to get a route.</li><li><b>Vehicles</b>: walk up to a parked or stopped auto, car, scooter, motorcycle, truck or bus and press <b>E</b> or the action button. Push up for gas, down for brake and reverse, left and right to steer. Press it again to get off.</li><li><b>N</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
 function credits(fromPause) {
   modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, every shop name, sign, character and company in it (including ZipDabba) are fictional. Delhi here is a small, simplified version made for play, inspired by the real city; it is not an accurate map or a copy of real buildings or businesses. Any resemblance to real people, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
   <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, sandstone_blocks_08 (recoloured, for the monuments), dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, props and music are made by the game.</p>
-  <p><b>Models (CC BY 4.0):</b> "Autorikshaw - Indian Tuk Tuk" by bhagathartworks (sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d) and "Indian street shop" by nayan pachori (sketchfab.com/3d-models/indian-street-shop-a7476a895cb841709ccbd5d9d8b96f36), both on Sketchfab, licensed under Creative Commons Attribution. Resized and compressed for the game.</p>
+  <p><b>Models (CC BY 4.0):</b> "Autorikshaw - Indian Tuk Tuk" by bhagathartworks (sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d), "Hindustan Ambassador" by rSquare (sketchfab.com/3d-models/hindustan-ambassador-a84ef7126b2b43adb7b4b28a4d42e5fb), "PS1-Style Maruti 800 - Game Ready" by PROJEKTSANSSTUDIOS (sketchfab.com/3d-models/ps1-style-maruti-800-game-ready-07af5bfb6f484e3d93d97743ef04dfd0), "Old Scooter" by Nadia Ribitis (sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9), "Red motorcycle" by Chenzoss (sketchfab.com/3d-models/red-motorcycle-94cbc0051ad6490b94a99ad4e047a9eb) and "Indian street shop" by nayan pachori (sketchfab.com/3d-models/indian-street-shop-a7476a895cb841709ccbd5d9d8b96f36), all on Sketchfab, licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0). Changed for the game: resized, simplified and compressed; on the four vehicles brand badges and number plates were painted out and the paint colours changed. The city bus and the goods truck are the game's own.</p>
   <p><b>India map:</b> outline from Natural Earth (naturalearthdata.com), India point of view, public domain, simplified. For play only, not for navigation or legal use.</p>
   <p><b>People and animals:</b> avatars, animals and motion-capture clips from the Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), MIT licence, Copyright (c) 2020 Microsoft. Textures were resized and one jacket logo was painted out. The characters in this game are fictional.</p>
   <p><b>Street props:</b> chair, stools, bench, crate, box, tyre, pots, jerrycan and utility box from photo-textured Poly Haven models (polyhaven.com), CC0, simplified.</p>
@@ -161,7 +161,7 @@ function resolve(x, z, r) {
     for (const n of NPCS) { const q = n.h.root.position; if (!n.h.root.visible) continue; const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz), rr = r + .32; if (d < rr && d > 1e-4) { x = q.x + dx / d * rr; z = q.z + dz / d * rr; } }
   }
   [x, z] = STADIUM.resolve(x, z, r);
-  if (!G.veh || r < .9) [x, z] = LIFE.hit(x, z, r); else [x, z] = LIFE.hit(x, z, .6);
+  [x, z] = LIFE.hit(x, z, r);
   return [clamp(x, TOWN.B.x0, TOWN.B.x1), clamp(z, TOWN.B.z0, TOWN.B.z1)];
 }
 let stepSide = 0;
@@ -207,8 +207,8 @@ function updateCamera(dt) {
     CAM.x = damp(CAM.x, o.x, o.k || 5, dt); CAM.y = damp(CAM.y, o.y, o.k || 5, dt); CAM.z = damp(CAM.z, o.z, o.k || 5, dt); CAM.lx = damp(CAM.lx, o.lx, o.k || 6, dt); CAM.ly = damp(CAM.ly, o.ly, o.k || 6, dt); CAM.lz = damp(CAM.lz, o.lz, o.k || 6, dt);
     camera.position.set(CAM.x, CAM.y, CAM.z); camera.lookAt(CAM.lx, CAM.ly, CAM.lz); camera.fov = o.fov || fov; camera.updateProjectionMatrix(); return;
   }
-  const py = 1.5 + (P.onGround ? 0 : P.y * .5), cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
-  let dist = CAM.dist; const ox = P.x, oz = P.z;
+  const vs = G.veh ? G.veh.s : 0, py = 1.5 + (vs.eye || 0) + (P.onGround ? 0 : P.y * .5), cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
+  let dist = CAM.dist + (vs.cam || 0); const ox = P.x, oz = P.z;
   const dirx = Math.sin(CAM.yaw) * cp, diry = sp, dirz = Math.cos(CAM.yaw) * cp;
   for (let d = dist; d > 1.2; d -= .35) { if (!camBlocked(ox + dirx * d, py + diry * d, oz + dirz * d)) { dist = d; break; } dist = d - .35; }
   const tx = ox + dirx * dist, ty = py + diry * dist, tz = oz + dirz * dist;
@@ -230,33 +230,37 @@ function updateNav() {
 }
 
 
-// ---------- riding the auto-rickshaws ----------
-function nearAuto() { if (!window.AUTOS || G.veh) return null; let best = null, bd = 2.7; for (const a of AUTOS) { if (!a.meshes) continue; const d = Math.hypot(a.meshes[0].position.x - P.x, a.meshes[0].position.z - P.z); if (d < bd) { bd = d; best = a; } } return best; }
+// ---------- driving ----------
+function nearAuto() { return G.veh ? null : LIFE.nearest(P.x, P.z); }
 function mount(a) {
-  if (!a.rider) { a.rider = LIFE.sitter(4); a.meshes[0].add(a.rider); } a.rider.visible = true; a.used = 1;
+  LIFE.take(a); if (a.s.seat) { if (!a.rider) { a.rider = LIFE.sitter(4, a.kind); a.meshes[0].add(a.rider); } a.rider.visible = true; } a.used = 1;
   G.veh = a; a.v = 0; a.h = a.meshes[0].rotation.y; hero.root.visible = false; P.vx = P.vz = 0; P.speed = 0; SFX.ui(); $('prompt').classList.add('hidden');
-  a.hp = hero.root.position.clone(); toast('DRIVING: W GAS, A D STEER, E GET OFF');
+  toast(a.s.name.toUpperCase());
 }
 function dismount() {
-  const a = G.veh; if (!a) return; const m = a.meshes[0]; G.veh = null; a.v = 0; if (a.rider) a.rider.visible = false;
-  const lx = Math.cos(a.h) * -1.3, lz = Math.sin(a.h) * 1.3; let [nx, nz] = resolve(m.position.x + lx, m.position.z + lz, .38);   // step off on the driver's left
+  const a = G.veh; if (!a) return; const m = a.meshes[0], f = a.s.seat ? 0 : a.s.len * .3, o = a.s.wid / 2 + .5; G.veh = null; a.v = 0; m.rotation.z = 0; if (a.rider) a.rider.visible = false;
+  // cars in India have the wheel on the right, so step off on that side; next to a wall try the other side, then behind and in front
+  const sn = Math.sin(a.h), cs = Math.cos(a.h), L = a.s.len / 2 + .5; let nx, nz; for (const [u, v] of [[f, o], [f, -o], [-L, 0], [L, 0], [0, o], [0, -o]]) { [nx, nz] = resolve(m.position.x - sn * u + cs * v, m.position.z - cs * u - sn * v, .38); const g = VEH.gap(a, nx, nz); if (g > .3 && g < 1.2) break; }
   P.x = nx; P.z = nz; P.y = groundY(nx, nz); P.vx = P.vz = 0; P.heading = a.h; P.onGround = true; hero.root.visible = true; hero.root.position.set(P.x, P.y, P.z); SFX.ui();
 }
 function updateVehicle(dt) {
-  const a = G.veh, m = a.meshes[0]; const { ix, iz } = inputVec();
-  let acc = 0; if (iz > .1) acc = 5.5 * iz * (keys.Shift ? 1.5 : 1); else if (iz < -.1) acc = a.v > .5 ? -11 : -3.5;   // reverse is slower
+  const a = G.veh, m = a.meshes[0], s = a.s, q = m.position; const { ix, iz } = inputVec();
+  let acc = 0; if (iz > .1) acc = s.acc * iz * (keys.Shift ? 1.5 : 1); else if (iz < -.1) acc = a.v > .5 ? -11 : -3.5;   // reverse is slower
   if (keys[' ']) acc = -Math.sign(a.v) * 12;
-  a.v += acc * dt; if (!acc || (keys[' '] && Math.abs(a.v) < .3)) a.v = damp(a.v, 0, 1.4, dt); a.v = clamp(a.v, -3.2, keys.Shift ? 12 : 8.5);
-  const steer = -ix * clamp(Math.abs(a.v) / 2.5, 0, 1) * (a.v < 0 ? -1 : 1);
-  a.h += steer * 1.7 * dt;
-  const fx = -Math.sin(a.h), fz = -Math.cos(a.h); let nx = m.position.x + fx * a.v * dt, nz = m.position.z + fz * a.v * dt;
-  const gy0 = groundY(m.position.x, m.position.z); if (groundY(nx, nz) - gy0 > .2) { nx = m.position.x; nz = m.position.z; a.v *= -.2; }   // kerbs stop the wheels
-  const [rx, rz] = resolve(nx, nz, .95); if (Math.hypot(rx - nx, rz - nz) > .05) a.v *= .6; nx = rx; nz = rz;
+  a.v += acc * dt; if (!acc || (keys[' '] && Math.abs(a.v) < .3)) a.v = damp(a.v, 0, 1.4, dt); a.v = clamp(a.v, -3.2, s.vmax * (keys.Shift ? 1.4 : 1));
+  const steer = -ix * clamp(Math.abs(a.v) / 2.5, 0, 1) * (a.v < 0 ? -1 : 1), h0 = a.h; a.h += steer * s.turn / (1 + Math.max(0, Math.abs(a.v) - 8) * .06) * dt;
+  // long vehicles turn about the rear axle: the middle swings out
+  const back = s.len * .3; let nx = q.x + Math.sin(h0) * back, nz = q.z + Math.cos(h0) * back; const fx = -Math.sin(a.h), fz = -Math.cos(a.h); nx += fx * (a.v * dt + back); nz += fz * (a.v * dt + back);
+  const r = s.wid / 2 + .12, reach = Math.max(0, s.len / 2 - r), n = Math.max(1, Math.ceil(reach / r)); const rise = u => groundY(nx + fx * u, nz + fz * u) - groundY(q.x, q.z);
+  if (rise(Math.sign(a.v) * reach) > .2) { nx = q.x; nz = q.z; a.h = h0; a.v *= -.2; }   // kerbs stop the wheels
+  // a row of circles from nose to tail keeps the whole length out of walls, people and other vehicles
+  let hit = 0; const ex = -Math.sin(a.h), ez = -Math.cos(a.h); for (let i = -n; i <= n; i++) { const u = reach * i / n, x = nx + ex * u, z = nz + ez * u, [rx, rz] = resolve(x, z, r), px = rx - x, pz = rz - z, d = Math.hypot(px, pz); if (d < .002) continue; hit = Math.max(hit, d); nx += px; nz += pz; if (reach) a.h += clamp((px * ez - pz * ex) * u / (reach * reach + 1), -.03, .03); }
+  if (hit > .05) a.v *= Math.max(0, 1 - dt * 14);
   const gy = groundY(nx, nz);
-  for (const o of a.meshes) { o.position.set(nx, gy, nz); o.rotation.y = a.h; o.rotation.z = steer * -.05 * Math.min(1, Math.abs(a.v) / 6); }
+  for (const o of a.meshes) { o.position.set(nx, gy, nz); o.rotation.y = a.h; o.rotation.z = damp(o.rotation.z, steer * (s.lean || -.04) * Math.min(1, Math.abs(a.v) / 6), 7, dt); }
   P.x = nx; P.z = nz; P.y = gy; P.heading = a.h; P.vx = fx * a.v; P.vz = fz * a.v; P.speed = Math.abs(a.v); P.onGround = true;
   hero.root.position.set(nx, gy, nz);
-  // chase camera swings in behind the rickshaw unless the player is looking around
+  // chase camera swings in behind the vehicle unless the player is looking around
   if (drags.size === 0 && Math.abs(a.v) > 1.2) { let d = a.h - CAM.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAM.yaw += d * (1 - Math.exp(-1.6 * dt)); }
 }
 
@@ -272,7 +276,7 @@ function update(dt) {
     // markers
     for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; const k = a.marker; if (!k.g.visible) continue; k.ring.scale.setScalar(1 + Math.sin(G.t * 3) * .05); k.beam.material.opacity = .13 + Math.sin(G.t * 2) * .03; k.lab.position.y = 4.2 + Math.sin(G.t * 1.5) * .12; }
     let nm = G.act ? null : nearMarker(); const pr = $('prompt');
-    if (G.veh) nm = { id: '__off', name: 'Get off', blurb: 'leave the auto-rickshaw' }; else if (!nm) { const na = nearAuto(); if (na) nm = { id: '__ride', name: 'Auto-rickshaw', blurb: 'drive it', auto: na }; }
+    if (G.veh) nm = { id: '__off', name: 'Get off', blurb: matchMedia('(pointer:coarse)').matches ? 'stick up to go, down to brake' : 'W to go, S to brake, A D to steer' }; else if (!nm) { const na = nearAuto(); if (na) nm = { id: '__ride', name: na.s.name, blurb: 'drive it', auto: na }; }
     if (nm) { pr.classList.remove('hidden'); $('promptT').textContent = nm.name + ' - ' + nm.blurb; G.prompt = nm; } else { pr.classList.add('hidden'); G.prompt = null; }
   }
   CITYLIVE.update(P.x, P.z);

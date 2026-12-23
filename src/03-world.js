@@ -241,7 +241,7 @@ function autoRick(x, z, rot, col) {
   const hb = M(new THREE.CylinderGeometry(.015, .015, .62, 6), chrome, 0, 1.0, -.82, g); hb.rotation.z = Math.PI / 2;              // handlebar
   box(T(0xf2e9c8, { r: .4, em: 0xf2e9c8 }), .16, .12, .05, 0, .82, -1.36, g);                                                      // headlamp
   const wheel = (wx, wz, r) => { const wh = M(new THREE.CylinderGeometry(r, r, .16, 16), blk, wx, r, wz, g); wh.rotation.z = Math.PI / 2; const hub = M(new THREE.CylinderGeometry(r * .45, r * .45, .18, 8), chrome, wx, r, wz, g); hub.rotation.z = Math.PI / 2; };
-  wheel(0, -1.2, .26); wheel(-.64, .98, .26); wheel(.64, .98, .26); addColl(x - .9, x + .9, z - 1.4, z + 1.4);
+  wheel(0, -1.2, .26); wheel(-.64, .98, .26); wheel(.64, .98, .26);
   return g;
 }
 function cart(x, z, rot, fruit) {
@@ -262,11 +262,7 @@ function stall(x, z, rot, tarp) {
   for (let i = 0; i < 22; i++) { sph(T(cols[i % 5], { r: .6 }), .11, .09, .11, (i % 11 - 5) * .2, .95, (i < 11 ? -.18 : .22), g); }
   addColl(x - 1.1, x + 1.1, z - 1.4, z + 1.4);
 }
-function scooter(x, z, rot, col) {
-  const g = grp(x, 0, z, world); g.rotation.y = rot; const b = T(col, { r: .4 }), k = T(0x1d1d20);
-  box(b, .45, .5, 1.1, 0, .6, 0, g); box(k, .4, .1, .7, 0, .95, -.1, g); box(b, .35, .5, .2, 0, .85, -.6, g); box(k, .7, .06, .06, 0, 1.15, -.55, g);
-  for (const wz of [-.65, .65]) { const w = M(new THREE.CylinderGeometry(.26, .26, .12, 12), k, 0, .26, wz, g); w.rotation.z = Math.PI / 2; } addColl(x - .4, x + .4, z - .8, z + .8);
-}
+function scooter(x, z, rot) { (window.AUTOS = window.AUTOS || []).push({ x, z, rot, two: 1 }); }   // parked two-wheelers: real models, put in place by swapAutos()
 function drum(x, z, col) { M(metreUV(new THREE.CylinderGeometry(.3, .3, .9, 12), 1.2), photoMat('blue_metal_plate', 1.2, { ns: .8 }), x, .45, z, world); addColl(x - .3, x + .3, z - .3, z + .3); }
 function garbage(x, z) { for (let i = 0; i < 12; i++) { const m = sph(T([0x6a5a4a, 0xc9c4b8, 0x3a4a3a, 0xa8453a, 0x2a2a30][i % 5], { r: .95 }), .12 + hash(i + x) * .14, .08 + hash(i) * .1, .12 + hash(i + 4) * .14, x + (hash(i * 3 + z) - .5) * 1.2, .08, z + (hash(i * 7 + x) - .5) * 1.0, world); } }
 function cow(x, z, rot) {
@@ -283,12 +279,14 @@ function cow(x, z, rot) {
   for (const s of [-1, 1]) for (let z = -80; z <= 80; z += 13) {
     if (Math.abs(z) < 12) continue; const h = hash(z * .37 + s * 5.1);
     if (h < .22) stall(s * (RW / 2 + SW - .9), z, 0, tarps[n++ % 4]); else if (h < .42) cart(s * (RW / 2 + 1.6), z + 2, 0, n++ % 3); else if (h < .62) autoRick(s * (RW / 2 - 1.2), z, s > 0 ? Math.PI : 0, [0xf2c230, 0x3a8a4a, 0xf2c230][n++ % 3]);
-    else if (h < .74) scooter(s * (RW / 2 + .5), z + 3, 0, [0xc9372c, 0x2f6fb0, 0xe8e0d0][n++ % 3]);
+    else if (h < .74) (scooter(s * (RW / 2 + .5), z + 3, s > 0 ? Math.PI : 0), n++);
     if (hash(z + 7 + s) > .7) garbage(s * (RW / 2 + SW - .4), z - 3);
     if (hash(z + 19 + s) > .6) drum(s * (RW / 2 + SW - 1.2), z + 4, 0x2f6fb0);
   }
   window.COWS = [[3.4, -24, 1.2], [-2.2, 52, .4]];
-  autoRick(-8, 0, Math.PI / 2, 0xf2c230); scooter(14, 6.5, 1.57, 0xc9372c);
+  autoRick(-8, 0, Math.PI / 2, 0xf2c230); scooter(14, 6.5, 1.57);
+  for (const [x, z] of [[-4, 20], [-4, 21.1], [4, -16.4], [4, -17.5], [-4, 22.2], [4, 40], [4, 41.1], [-4, -57]].slice(0, LOW ? 2 : 8)) scooter(x, z, (x < 0 ? 1 : -1) * 1.75);   // two-wheelers parked nose to the kerb
+ 
   for (let x = -80; x <= 80; x += 15) { if (Math.abs(x) < 16) continue; const h = hash(x * .3); if (h < .3) cart(x, CROSS / 2 + 1.0, 1.57, 1); else if (h < .55) autoRick(x, -CROSS / 2 + .8, 1.57, 0xf2c230); }
   // site markers (activities)
   SITES.cricket = { x: 42, z: -36, name: 'Gully Cricket' };
