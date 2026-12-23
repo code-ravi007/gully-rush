@@ -6,7 +6,7 @@ function cricket(cfg) { // cfg: where, how big, and (for the stadium) a two-inni
   const RAD = .055, ROPE = cfg.rope;
   let st = null, bowler = null, fielders = [], ballM = null, bat = null, ballB = null, batB = null, stumps = [], ready = false;
   const prevBat = { p: new THREE.Vector3(), q: new THREE.Quaternion(), set: false }, _v = new THREE.Vector3(), _q2 = new THREE.Quaternion();
-  const FIELD0 = cfg.field.map(q => [PITCH.x + q[0], PITCH.z + q[1]]), YOU = 'CP XI', OPP = 'Karol Bagh Tigers'; let batter = null, bat2 = null; // the other side's batter, for the innings you bowl
+  const FIELD0 = cfg.field.map(q => [PITCH.x + q[0], PITCH.z + q[1]]), YOU = 'CP XI', OPP = 'West Colony Tigers'; let batter = null, bat2 = null; // the other side's batter, for the innings you bowl
   if (MANUAL) window[cfg.dbg] = { get st() { return st; }, get ball() { return ballB; }, get bat() { return batB; } };
   function build() {
     if (ready) return; ready = true;
@@ -163,7 +163,7 @@ cricket({ id: 'stadium', slab: .08, dbg: '__cs', match: true, name: 'Stadium Mat
     targets() { return st && st.cur ? [st.cur] : []; },
     enter(api) {
       const cp = LIFE.inCP(), at = LIFE.cp && Math.atan2(P.z - LIFE.cp.cz, P.x - LIFE.cp.cx) + (Math.random() < .5 ? -1 : 1) * (1.3 + Math.random() * .9), door = LIFE.onRing(at, 60), cust0 = LIFE.onRing(at, 58.6); const pick = [cp ? { x: cust0.x, z: cust0.z, cx: door.x, cz: door.z, name: `Shop ${1 + Math.floor(Math.random() * 60)}, Connaught Place` } : DROPS[Math.floor(Math.random() * DROPS.length)]], far = TOWN.lots.filter(l => l.style === 'shop' && l.b); // first order close by, the next two across the city
-      while (pick.length < 3) { const l = far[Math.floor(Math.random() * far.length)], b = l.b, q = pick[pick.length - 1], n = l.face, x = n === 'w' ? b.x0 - .9 : n === 'e' ? b.x1 + .9 : (b.x0 + b.x1) / 2, z = n === 'n' ? b.z0 - .9 : n === 's' ? b.z1 + .9 : (b.z0 + b.z1) / 2, d = Math.hypot(x - q.x, z - q.z); if (d < 130 || d > 330) continue; const road = CITY.roadAt(x, z), ar = CITY.area(x, z); pick.push({ x, z, cx: x, cz: z, name: `Shop ${1 + Math.floor(Math.random() * 90)}, ${road ? road + ', ' : ''}${ar}` }); }
+      while (pick.length < 3) { const l = far[Math.floor(Math.random() * far.length)], b = l.b, q = pick[pick.length - 1], n = l.face, x = n === 'w' ? b.x0 - .9 : n === 'e' ? b.x1 + .9 : (b.x0 + b.x1) / 2, z = n === 'n' ? b.z0 - .9 : n === 's' ? b.z1 + .9 : (b.z0 + b.z1) / 2, d = Math.hypot(x - q.x, z - q.z); if (d < 130 || d > 330) continue; pick.push({ x, z, cx: x, cz: z, name: `Shop ${1 + Math.floor(Math.random() * 90)}, ${CITY.roadAt(x, z) || CITY.area(x, z)}<br>near ${CITY.landmark(x, z)}` }); }
       let total = 70, px = P.x, pz = P.z; for (const q of pick) { total += LIFE.route(px, pz, q.x, q.z).len / 4.2; px = q.x; pz = q.z; } total = Math.round(total);
       st = { drops: pick, i: 0, time: total, total, cur: pick[0], earned: 0, done: 0, tips: 0 };
       if (!parcel) { parcel = box(T(0xc8a06a, { r: .9 }), .42, .32, .34, 0, .18, -.28, null); box(T(0xe8461e, { r: .6 }), .44, .06, .1, 0, .0, 0, parcel); box(T(0xffffff, { r: .7 }), .14, .1, .01, .05, .06, -.17, parcel); }

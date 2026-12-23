@@ -10,7 +10,7 @@ const VEH = (() => {
     ambassador: { name: 'Old sedan', len: 4.32, wid: 1.7, vmax: 13, acc: 5.5, turn: 1.15, cam: 1.8, eye: .3, sides: [[0x1b1b1e, 0xf0b81c], [0xf4f2ea], [0x1b1b1e, 0xf0b81c], [0xd9cfae]], far: 1 },
     truck: { name: 'Goods truck', len: 7.79, wid: 2.5, vmax: 10, acc: 3.6, turn: .7, cam: 5, eye: 1.4, big: 1, far: 1.5 },
     bus: { name: 'City bus', len: 10.3, wid: 2.55, vmax: 11, acc: 3.4, turn: .55, cam: 6.5, eye: 1.6, big: 1, far: 1.6 },
-  }, ready = {}, D = LOW ? [11, 30, 85] : MED ? [24, 55, 150] : [38, 85, 230], NEW = !/[?&]old(veh|props)/.test(location.search);
+  }, ready = {}, D = LOW ? [10, 25, 80] : MED ? [24, 55, 150] : [38, 85, 230], NEW = !/[?&]old(veh|props)/.test(location.search);
   function load(kind) { return loadProp(kind, { length: SPEC[kind].len, lod: 1 }).then(p => { if (p.lod) ready[kind] = ready[kind] || skin(p, SPEC[kind]); }).catch(e => console.warn(kind, e)); }
   // the vertex colours of a model are a mask (white as pictured, red body, green roof, blue glass): turn them into real paint, one colour list per paint job
   function skin(p, s) {

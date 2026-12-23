@@ -36,6 +36,7 @@ const SFX = {
 
 // ---------- toasts / modals ----------
 function toast(msg) { const e = $('toast'); e.textContent = msg; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show'); }
+function fade() { const e = $('fade'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); } // hides a jump of the camera
 function popCoin() { const e = $('coinpill'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
 function addCoins(n) { S.coins += n; store.set('coins', S.coins); $('coinN').textContent = S.coins; popCoin(); }
 function modal(html, o) { $('modalCard').innerHTML = html; $('modal').classList.remove('hidden'); $('modal').dataset.noclose = o && o.noClose ? '1' : ''; G.modalOpen = true; }
@@ -66,7 +67,7 @@ function settings(fromPause) {
 }
 function pauseMenu() { G.paused = true; modal('<h2>Paused</h2><div class="row" style="justify-content:center"><button class="btn big" id="mResume">RESUME</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mCity">City map</button><button class="btn alt sm" id="mIndia">India map</button><button class="btn alt sm" id="mAlb">Photo album</button></div><div class="row" style="justify-content:center"><button class="btn alt sm" id="mGfx">Graphics</button><button class="btn alt sm" id="mSet">Settings</button><button class="btn alt sm" id="mHow">Controls</button><button class="btn alt sm" id="mCred">Credits</button></div>', { noClose: 1 });
   $('mResume').onclick = () => { closeModal(); G.paused = false; }; $('mCity').onclick = () => { closeModal(); G.paused = false; openMap(); }; $('mIndia').onclick = () => { closeModal(); indiaMap(true); }; $('mAlb').onclick = () => PHOTOS.show(pauseMenu); $('mGfx').onclick = () => GFX.open(pauseMenu); $('mSet').onclick = () => settings(true); $('mHow').onclick = () => { howto(true); }; $('mCred').onclick = () => credits(true); }
-function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b> or tap the small map: open the city map. Tap a place on it to get a route.</li><li><b>Vehicles</b>: walk up to a parked or stopped auto, car, scooter, motorcycle, truck or bus and press <b>E</b> or the action button. Push up for gas, down for brake and reverse, left and right to steer. Press it again to get off.</li><li><b>N</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
+function howto(fromPause) { modal(`<h2>Controls</h2><ul><li><b>W A S D</b> / arrows or the left thumb stick: walk. Push gently to walk, fully to jog, hold <b>Shift</b> to sprint.</li><li><b>Mouse drag</b>, <b>Q / E</b> or the right side of the screen: look around.</li><li><b>Space</b>: jump. <b>E</b> or the action button: start an activity when you stand in a glowing marker.</li><li><b>M</b> or tap the small map: open the city map. Tap a place on it to get a route.</li><li><b>Vehicles</b>: walk up to a parked or stopped auto, car, scooter, motorcycle, truck or bus and press <b>E</b> or the action button. Turn the steering wheel on the screen (or <b>A D</b>), hold <b>GO</b> (or <b>W</b>) and <b>BRAKE</b> (or <b>S</b>). When you have stopped, press the brake again to go backwards.</li><li><b>Road rules</b>: keep left, stop behind the white line at a red light. Every junction you cross safely earns coins, a red light costs a fine.</li><li><b>N</b>: mute. <b>P</b>: pause.</li></ul><div class="row" style="justify-content:center"><button class="btn" id="hBack">Got it</button></div>`, { noClose: 1 }); $('hBack').onclick = () => { if (fromPause) pauseMenu(); else closeModal(); }; }
 function credits(fromPause) {
   modal(`<h2>Credits</h2><p><b>Gully Rush</b> is an original game. Gudu, every shop name, sign, character and company in it (including ZipDabba) are fictional. Delhi here is a small, simplified version made for play, inspired by the real city; it is not an accurate map or a copy of real buildings or businesses. Any resemblance to real people, brands or other games is a coincidence. Not affiliated with any other game or company.</p>
   <p><b>Photo textures and sky:</b> asphalt_02, concrete_pavement_02, grey_plaster_02, damaged_plaster, clay_plaster, blue_plaster_weathered, concrete_wall_007, brick_wall_005, sandstone_blocks_08 (recoloured, for the monuments), dirt, cotton_jersey and rough_linen (clothing) and the evening_road_01 HDRI, from Poly Haven (polyhaven.com), released under CC0. Shop signs, windows, props and music are made by the game.</p>
@@ -109,7 +110,7 @@ function updateNPCs(dt) {
   for (const n of NPCS) {
     if (n.still) { const near = Math.hypot(n.x - P.x, n.z - P.z) < (LOW ? 20 : 34); n.h.root.visible = near; if (near && inView(n.x, n.z)) { n.h.root.position.set(n.x, n.y, n.z); n.h.root.rotation.y = n.face; n.h.animate(dt, 'idle', {}, 0); } continue; }
     let sp = n.sp;
-    if (n.wait > 0) { n.wait -= dt; sp = 0; } else { n.t += n.dir * n.sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
+    if (n.wait > 0) { n.wait -= dt; sp = 0; } sp = n.v = damp(n.v || 0, sp, 3.5, dt); if (sp > .02 && !(n.wait > 0 && (n.t >= n.b || n.t <= n.a))) { n.t += (n.wait > 0 ? -n.dir : n.dir) * sp * dt; if (n.t > n.b || n.t < n.a) { n.dir *= -1; n.t = clamp(n.t, n.a, n.b); n.wait = 1.5 + Math.random() * 3; } }
     let x, z, hd; if (n.axis === 'x') { x = n.off; z = n.t; hd = n.dir > 0 ? 0 : Math.PI; hd = n.dir > 0 ? Math.PI : 0; } else if (n.axis === 'o') { const t = n.t / n.off; x = LIFE.cp.cx + Math.cos(t) * n.off; z = LIFE.cp.cz + Math.sin(t) * n.off; hd = Math.atan2(Math.sin(t) * n.dir, -Math.cos(t) * n.dir); } else { x = n.t; z = n.off; hd = n.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (n.axis === 'x') { x = n.off; z = n.t; }
     n.h.root.position.set(x, groundY(x, z), z); const ty = hd; let d = ty - n.h.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.h.root.rotation.y += d * (1 - Math.exp(-6 * dt));
@@ -133,17 +134,17 @@ function registerActivity(a) {
 }
 function nearMarker() { let best = null, bd = 1e9; for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; if (!a.site || a.disabled) continue; const d = Math.hypot(a.site.x - P.x, a.site.z - P.z); if (d < bd) { bd = d; best = a; } } return best && bd < 2.6 ? best : null; }
 function startActivity(id) {
-  const a = ACTIVITIES[id]; if (!a || G.act) return; G.act = a; G.mode = 'activity'; a.marker.g.visible = false; $('prompt').classList.add('hidden'); a.enter(actAPI); SFX.ui();
+  const a = ACTIVITIES[id]; if (!a || G.act) return; G.act = a; G.mode = 'activity'; a.marker.g.visible = false; $('prompt').classList.add('hidden'); if (a.fade) fade(); a.enter(actAPI); SFX.ui();
 }
 const actAPI = {
   hero, P, toast, addCoins, SFX, hud(html) { const e = $('objective'); if (html) { e.innerHTML = html; e.classList.remove('hidden'); } else e.classList.add('hidden'); },
   camera(c) { G.camOverride = c; },
   finish(res) {
-    const a = G.act; if (!a) return; if (a.exit) a.exit(actAPI); G.act = null; G.mode = 'free'; G.camOverride = null; this.hud(null); a.marker.g.visible = true; hero.root.visible = true;
+    const a = G.act; if (!a) return; if (a.exit) a.exit(actAPI); G.act = null; G.mode = 'free'; G.camOverride = null; this.hud(null); a.marker.g.visible = true; hero.root.visible = !G.veh;
     P.vx = P.vz = 0; if (res.coins) addCoins(res.coins);
     if (res.best !== undefined) { S.best = S.best || {}; const prev = S.best[a.id] || 0; if (res.best > prev) { S.best[a.id] = res.best; store.set('best', S.best); res.lines.push('New best!'); } }
     G.paused = true; modal(`<h2>${res.title}</h2>${res.html || ''}${res.lines.map(l => `<div class="stat"><span>${l}</span></div>`).join('')}<div class="stat"><span>Coins earned</span><b>+${res.coins || 0}</b></div><div class="row" style="justify-content:center"><button class="btn big" id="rOk">BACK TO THE STREET</button></div>`, { noClose: 1 });
-    $('rOk').onclick = () => { closeModal(); G.paused = false; };
+    $('rOk').onclick = () => { closeModal(); G.paused = false; if (a.fade) fade(); };
   }
 };
 
@@ -173,9 +174,9 @@ function updatePlayer(dt, locked) {
   const top = keys.Shift ? 6.8 : 4.2, tgt = m < .08 ? 0 : m < .5 ? 1.7 : top * Math.min(1, .55 + m * .45);
   // slower on the way up a slope, a little quicker down; less control in the air
   const air = P.onGround ? 1 : .35;
-  P.vx = damp(P.vx, dx * tgt, 6 * air, dt); P.vz = damp(P.vz, dz * tgt, 6 * air, dt);
+  const grip = (tgt ? 5.2 : 8) * air; P.vx = damp(P.vx, dx * tgt, grip, dt); P.vz = damp(P.vz, dz * tgt, grip, dt); // gathers speed, stops a bit quicker
   const sp = Math.hypot(P.vx, P.vz); P.speed = sp;
-  if (sp > .25) { const ty = Math.atan2(-P.vx, -P.vz); let d = ty - P.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); const turn = d * (1 - Math.exp(-11 * dt)); P.heading += turn; P.lean = damp(P.lean, clamp(turn / dt * .09 * clamp(sp / 4, .3, 1.4), -.5, .5), 10, dt); } else P.lean = damp(P.lean, 0, 8, dt);
+  if (sp > .25) { const ty = Math.atan2(-P.vx, -P.vz); let d = ty - P.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); P.av = damp(P.av || 0, clamp(d * 12, -10, 10), 16, dt); const turn = Math.abs(P.av * dt) > Math.abs(d) ? d : P.av * dt; P.heading += turn; /* the body swings round instead of snapping */ P.lean = damp(P.lean, clamp(turn / dt * .09 * clamp(sp / 4, .3, 1.4), -.5, .5), 10, dt); } else { P.lean = damp(P.lean, 0, 8, dt); P.av = 0; }
   // move per axis so a tall step blocks only the axis that runs into it (slides along it instead of sticking)
   let nx = P.x + P.vx * dt, nz = P.z;
   if (P.onGround && groundY(nx, nz) - P.y > STEP_MAX) { nx = P.x; P.vx = 0; }
@@ -195,7 +196,8 @@ function updatePlayer(dt, locked) {
   const carry = G.act && G.act.carrying;
   const mode = !P.onGround ? 'air' : sp < .12 ? 'idle' : sp > 2.6 ? 'run' : 'walk';
   const ex = carry && P.onGround ? { holdArms: true, shLx: -1.0, shRx: -1.0, elL: .95, elR: .95, shLz: -.05, shRz: -.05 } : null;
-  hero.animate(dt, mode, { vy: P.vy, y: hy, lean: P.lean }, mode === 'idle' ? 0 : sp, ex);
+  let pace = mode === 'idle' ? 0 : sp, gait = mode; const so = G.stepOff; if (so) { so.t -= dt / .4; if (so.t <= 0 || sp > .6) G.stepOff = null; else { const e = so.t * so.t * (3 - 2 * so.t); hero.root.position.x += so.x * e; hero.root.position.z += so.z * e; gait = 'walk'; pace = 1.5; } } // the last step out of a vehicle
+  hero.animate(dt, gait, { vy: P.vy, y: hy, lean: P.lean }, pace, ex);
   const ph = Math.sin(hero.A.phase); if (mode !== 'idle' && P.onGround && Math.sign(ph) !== stepSide) { stepSide = Math.sign(ph); if (sp > 1) SFX.step(); }
 }
 
@@ -208,16 +210,17 @@ function updateCamera(dt) {
     CAM.x = damp(CAM.x, o.x, o.k || 5, dt); CAM.y = damp(CAM.y, o.y, o.k || 5, dt); CAM.z = damp(CAM.z, o.z, o.k || 5, dt); CAM.lx = damp(CAM.lx, o.lx, o.k || 6, dt); CAM.ly = damp(CAM.ly, o.ly, o.k || 6, dt); CAM.lz = damp(CAM.lz, o.lz, o.k || 6, dt);
     camera.position.set(CAM.x, CAM.y, CAM.z); camera.lookAt(CAM.lx, CAM.ly, CAM.lz); camera.fov = o.fov || fov; camera.updateProjectionMatrix(); return;
   }
-  const vs = G.veh ? G.veh.s : 0, py = 1.5 + (vs.eye || 0) + (P.onGround ? 0 : P.y * .5), cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
-  let dist = CAM.dist + (vs.cam || 0); const ox = P.x, oz = P.z;
+  const vs = G.veh ? G.veh.s : 0, py = 1.5 + (CAM.up || 0) + (P.onGround ? 0 : P.y * .5), cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
+  CAM.far = damp(CAM.far || 0, vs.cam || 0, 3, dt); CAM.up = damp(CAM.up || 0, vs.eye || 0, 3, dt); let dist = CAM.dist + CAM.far; const ox = P.x, oz = P.z;
   const dirx = Math.sin(CAM.yaw) * cp, diry = sp, dirz = Math.cos(CAM.yaw) * cp;
   for (let d = dist; d > 1.2; d -= .35) { if (!camBlocked(ox + dirx * d, py + diry * d, oz + dirz * d)) { dist = d; break; } dist = d - .35; }
+  CAM.now = CAM.now === undefined || dist < CAM.now ? dist : damp(CAM.now, dist, 3.5, dt); dist = CAM.now; // comes in at once in front of a wall, eases back out
   const tx = ox + dirx * dist, ty = py + diry * dist, tz = oz + dirz * dist;
   CAM.x = damp(CAM.x, tx, 11, dt); CAM.y = damp(CAM.y, ty, 11, dt); CAM.z = damp(CAM.z, tz, 11, dt);
   CAM.lx = damp(CAM.lx, ox - dirx * .6, 14, dt); CAM.ly = damp(CAM.ly, py - .15, 12, dt); CAM.lz = damp(CAM.lz, oz - dirz * .6, 14, dt);
   const bob = S.reduce ? 0 : Math.sin(hero.A.phase * 2) * .012 * clamp(P.speed / 4, 0, 1.4);
-  camera.position.set(CAM.x, CAM.y + bob, CAM.z); camera.lookAt(CAM.lx, CAM.ly, CAM.lz);
-  camera.fov = damp(camera.fov, fov + (S.reduce ? 0 : clamp(P.speed - 4, 0, 3) * 1.2), 5, dt); camera.updateProjectionMatrix();
+  DRV.shake = Math.max(0, DRV.shake - dt * 3); const sh = DRV.shake * DRV.shake * .12; camera.position.set(CAM.x + Math.sin(G.t * 71) * sh, CAM.y + bob + Math.sin(G.t * 57) * sh, CAM.z); camera.lookAt(CAM.lx, CAM.ly, CAM.lz);
+  camera.fov = damp(camera.fov, fov + (S.reduce ? 0 : G.veh ? clamp(P.speed - 5, 0, 9) * .9 : clamp(P.speed - 4, 0, 3) * 1.2), 3, dt); camera.updateProjectionMatrix();
 }
 
 // on-screen arrow to the current objective (delivery drop, activity marker) with the distance
@@ -232,38 +235,79 @@ function updateNav() {
 
 
 // ---------- driving ----------
-function nearAuto() { return G.veh ? null : LIFE.nearest(P.x, P.z); }
+// Steering wheel and pedals on the screen, or the keyboard. DRV.st is the smoothed steering (-1 left .. 1 right); the wheel on the screen always shows it.
+const DRV = { st: 0, held: false, wheel: 0, gas: 0, brake: 0, bk: 0, rev: false, was: false, exit: false, enter: 0, step: null, dash: 0, in: null, jumped: 0, clean: 0, wrong: 0, told: -99, crash: -9, log: null, shake: 0 };
+function nearAuto() { return G.veh || DRV.enter > 0 ? null : LIFE.nearest(P.x, P.z); }
 function mount(a) {
-  LIFE.take(a); if (a.s.seat) { if (!a.rider) { a.rider = LIFE.sitter(4, a.kind); a.meshes[0].add(a.rider); } a.rider.visible = true; } a.used = 1;
-  G.veh = a; a.v = 0; a.h = a.meshes[0].rotation.y; hero.root.visible = false; P.vx = P.vz = 0; P.speed = 0; SFX.ui(); $('prompt').classList.add('hidden');
-  toast(a.s.name.toUpperCase());
+  LIFE.take(a); G.veh = a; a.used = 1; a.v = 0; a.h = a.meshes[0].rotation.y; for (const o of a.meshes) { o.rotation.order = 'YXZ'; o.rotation.x = 0; }
+  const q = a.meshes[0].position; Object.assign(DRV, { st: 0, held: false, wheel: 0, gas: 0, brake: 0, bk: 0, rev: false, was: false, exit: false, in: null, clean: 0, wrong: 0, enter: .5, step: { x: P.x - q.x, z: P.z - q.z } });
+  if (a.rider) a.rider.visible = false; P.vx = P.vz = 0; P.speed = 0; SFX.ui(); $('prompt').classList.add('hidden'); $('drive').classList.remove('hidden'); $('hud').classList.add('driving'); STICK.x = STICK.y = 0; toast(a.s.name.toUpperCase());
+}
+// the short walk to the door; the vehicle waits meanwhile
+function entering(dt) {
+  const a = G.veh, q = a.meshes[0].position, t = DRV.enter = Math.max(0, DRV.enter - dt), k = t / .5, e = k * k * (3 - 2 * k), x = q.x + DRV.step.x * e, z = q.z + DRV.step.z * e; P.x = q.x; P.z = q.z; P.y = groundY(q.x, q.z); P.heading = a.h;
+  const gap = VEH.gap(a, x, z); hero.root.visible = t > 0 && gap > .12; if (hero.root.visible) { hero.root.position.set(x, groundY(x, z), z); const y = Math.atan2(DRV.step.x, DRV.step.z); hero.root.rotation.y += Math.atan2(Math.sin(y - hero.root.rotation.y), Math.cos(y - hero.root.rotation.y)) * (1 - Math.exp(-14 * dt)); hero.animate(dt, 'walk', {}, 1.6); }
+  if (t > 0) return; hero.root.visible = false; if (a.s.seat) { if (!a.rider) { a.rider = LIFE.sitter(4, a.kind); a.meshes[0].add(a.rider); } a.rider.visible = true; } noise(.09, .16, 420, 140);
 }
 function dismount() {
-  const a = G.veh; if (!a) return; const m = a.meshes[0], f = a.s.seat ? 0 : a.s.len * .3, o = a.s.wid / 2 + .5; G.veh = null; a.v = 0; m.rotation.z = 0; if (a.rider) a.rider.visible = false;
+  const a = G.veh; if (!a) return; const m = a.meshes[0], f = a.s.seat ? 0 : a.s.len * .3, o = a.s.wid / 2 + .5; G.veh = null; a.v = 0; m.rotation.z = m.rotation.x = 0; a.brk = a.sig = 0; if (a.rider) a.rider.visible = false; DRV.exit = false; DRV.enter = 0; $('drive').classList.add('hidden'); $('hud').classList.remove('driving'); ENGINE.set(0);
   // cars in India have the wheel on the right, so step off on that side; next to a wall try the other side, then behind and in front
   const sn = Math.sin(a.h), cs = Math.cos(a.h), L = a.s.len / 2 + .5; let nx, nz; for (const [u, v] of [[f, o], [f, -o], [-L, 0], [L, 0], [0, o], [0, -o]]) { [nx, nz] = resolve(m.position.x - sn * u + cs * v, m.position.z - cs * u - sn * v, .38); const g = VEH.gap(a, nx, nz); if (g > .3 && g < 1.2) break; }
-  P.x = nx; P.z = nz; P.y = groundY(nx, nz); P.vx = P.vz = 0; P.heading = a.h; P.onGround = true; hero.root.visible = true; hero.root.position.set(P.x, P.y, P.z); SFX.ui();
+  P.x = nx; P.z = nz; P.y = groundY(nx, nz); P.vx = P.vz = 0; P.heading = a.h; P.onGround = true; hero.root.visible = true; hero.root.position.set(P.x, P.y, P.z); G.stepOff = { x: (m.position.x - nx) * .6, z: (m.position.z - nz) * .6, t: 1 }; noise(.09, .16, 420, 140);
 }
+function driveInput() { const { ix, iz } = inputVec(); return { ix: DRV.held ? DRV.wheel : ix, gas: Math.max(DRV.gas, iz > .1 ? iz : 0), brake: Math.max(DRV.brake, iz < -.1 ? -iz : 0, keys[' '] ? 1 : 0, DRV.exit ? 1 : 0) }; }
 function updateVehicle(dt) {
-  const a = G.veh, m = a.meshes[0], s = a.s, q = m.position; const { ix, iz } = inputVec();
-  let acc = 0; if (iz > .1) acc = s.acc * iz * (keys.Shift ? 1.5 : 1); else if (iz < -.1) acc = a.v > .5 ? -11 : -3.5;   // reverse is slower
-  if (keys[' ']) acc = -Math.sign(a.v) * 12;
-  a.v += acc * dt; if (!acc || (keys[' '] && Math.abs(a.v) < .3)) a.v = damp(a.v, 0, 1.4, dt); a.v = clamp(a.v, -3.2, s.vmax * (keys.Shift ? 1.4 : 1));
-  const steer = -ix * clamp(Math.abs(a.v) / 2.5, 0, 1) * (a.v < 0 ? -1 : 1), h0 = a.h; a.h += steer * s.turn / (1 + Math.max(0, Math.abs(a.v) - 8) * .06) * dt;
+  if (DRV.enter > 0) { entering(dt); return; }
+  const a = G.veh, m = a.meshes[0], s = a.s, q = m.position, { ix, gas, brake } = driveInput(), v0 = a.v, boost = keys.Shift ? 1.4 : 1, top = s.vmax * boost;
+  DRV.st = damp(DRV.st, ix, DRV.held ? 16 : ix ? 5 : 7, dt); DRV.bk = damp(DRV.bk, brake, brake ? 9 : 14, dt);
+  if (brake && !DRV.was) DRV.rev = Math.abs(a.v) < .4 && !DRV.exit; else if (!brake) DRV.rev = false; DRV.was = brake > 0; // braking stops you and holds you; press the brake again to go backwards
+  if (gas && !DRV.exit) a.v += (a.v < 0 ? 8 : s.acc * boost * Math.max(0, 1 - Math.pow(Math.max(0, a.v) / top, 2.2))) * gas * dt; else if (!brake) a.v = damp(a.v, 0, .55, dt);
+  if (DRV.rev) a.v = Math.max(-3.2, a.v - 3 * brake * dt); else if (brake) { const d = (4 + 7 * DRV.bk) * brake * dt; a.v = Math.abs(a.v) <= d ? 0 : a.v - Math.sign(a.v) * d; }
+  if (!gas && !brake && Math.abs(a.v) < .12) a.v = 0; if (a.v > top) a.v = damp(a.v, top, 2, dt);
+  if (DRV.exit && Math.abs(a.v) < .5) { dismount(); return; }
+  a.brk = brake > 0 && !DRV.rev; a.sig = Math.abs(DRV.st) > .35 && Math.abs(a.v) < 9 ? Math.sign(DRV.st) : 0;
+  const steer = -DRV.st * clamp(Math.abs(a.v) / 2.5, 0, 1) * (a.v < 0 ? -1 : 1), h0 = a.h; a.h += steer * s.turn / (1 + Math.max(0, Math.abs(a.v) - 8) * .06) * dt;
   // long vehicles turn about the rear axle: the middle swings out
   const back = s.len * .3; let nx = q.x + Math.sin(h0) * back, nz = q.z + Math.cos(h0) * back; const fx = -Math.sin(a.h), fz = -Math.cos(a.h); nx += fx * (a.v * dt + back); nz += fz * (a.v * dt + back);
-  const r = s.wid / 2 + .12, reach = Math.max(0, s.len / 2 - r), n = Math.max(1, Math.ceil(reach / r)); const rise = u => groundY(nx + fx * u, nz + fz * u) - groundY(q.x, q.z);
-  if (rise(Math.sign(a.v) * reach) > .2) { nx = q.x; nz = q.z; a.h = h0; a.v *= -.2; }   // kerbs stop the wheels
+  const r = s.wid / 2 + .12, reach = Math.max(0, s.len / 2 - r), n = Math.max(1, Math.ceil(reach / r)); const rise = u => groundY(nx + fx * u, nz + fz * u) - groundY(q.x, q.z); let bump = 0;
+  if (rise(Math.sign(a.v) * reach) > .2) { nx = q.x; nz = q.z; a.h = h0; bump = Math.abs(a.v); a.v *= -.2; }   // kerbs stop the wheels
   // a row of circles from nose to tail keeps the whole length out of walls, people and other vehicles
   let hit = 0; const ex = -Math.sin(a.h), ez = -Math.cos(a.h); for (let i = -n; i <= n; i++) { const u = reach * i / n, x = nx + ex * u, z = nz + ez * u, [rx, rz] = resolve(x, z, r), px = rx - x, pz = rz - z, d = Math.hypot(px, pz); if (d < .002) continue; hit = Math.max(hit, d); nx += px; nz += pz; if (reach) a.h += clamp((px * ez - pz * ex) * u / (reach * reach + 1), -.03, .03); }
-  if (hit > .05) a.v *= Math.max(0, 1 - dt * 14);
-  const gy = groundY(nx, nz);
-  for (const o of a.meshes) { o.position.set(nx, gy, nz); o.rotation.y = a.h; o.rotation.z = damp(o.rotation.z, steer * (s.lean || -.04) * Math.min(1, Math.abs(a.v) / 6), 7, dt); }
+  if (hit > .05) { bump = Math.max(bump, Math.abs(a.v)); a.v *= Math.max(0, 1 - dt * 14); }
+  if (bump > 3 && G.t - DRV.crash > 1.6) { DRV.crash = G.t; DRV.shake = S.reduce ? 0 : 1; noise(.25, .4, 900, 120); tone(90, .2, 'square', .1, .5); DRV.clean = 0; if (DRV.log) DRV.log.hits++; toast('CAREFUL!'); }
+  const gy = groundY(nx, nz), pull = clamp((a.v - v0) / dt, -11, 8);
+  for (const o of a.meshes) { o.position.set(nx, damp(o.position.y, gy, 18, dt), nz); o.rotation.y = a.h; o.rotation.z = damp(o.rotation.z, steer * (s.lean || -.05) * Math.min(1, Math.abs(a.v) / 6), 6, dt); o.rotation.x = damp(o.rotation.x, pull * (s.ride ? .003 : s.big ? .002 : .005), 7, dt); } // leans in turns, dips its nose under braking
   P.x = nx; P.z = nz; P.y = gy; P.heading = a.h; P.vx = fx * a.v; P.vz = fz * a.v; P.speed = Math.abs(a.v); P.onGround = true;
-  hero.root.position.set(nx, gy, nz);
-  // chase camera swings in behind the vehicle unless the player is looking around
-  if (drags.size === 0 && Math.abs(a.v) > 1.2) { let d = a.h - CAM.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAM.yaw += d * (1 - Math.exp(-1.6 * dt)); }
+  hero.root.position.set(nx, gy, nz); ENGINE.set(1, Math.abs(a.v) / s.vmax, gas, s); rules(dt, a);
+  // chase camera swings in behind the vehicle and looks a little into the turn, unless the player is looking around
+  if (drags.size === 0 && Math.abs(a.v) > .8) { let d = a.h - DRV.st * .16 * Math.min(1, a.v / 5) - CAM.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAM.yaw += d * (1 - Math.exp(-2.4 * Math.min(1, Math.abs(a.v) / 3) * dt)); if (a.v > 2) CAM.pitch = damp(CAM.pitch, .27, .8, dt); }
 }
+// ---- rules of the road: red lights, keeping left, and a little reward for every junction crossed properly ----
+function ahead(a) { // the next traffic light on the road being driven, and the metres from the nose to its stop line
+  const zed = Math.abs(Math.cos(a.h)) > .8 ? 'z' : Math.abs(Math.sin(a.h)) > .8 ? 'x' : ''; if (!zed) return null; const d = zed === 'z' ? -Math.sign(Math.cos(a.h)) : -Math.sign(Math.sin(a.h)); let best = null;
+  for (const j of TOWN.J) { if (!j.lit) continue; const along = zed === 'z' ? j.hz : j.hw, lat = zed === 'z' ? j.hw : j.hz, side = zed === 'z' ? P.x - j.x : P.z - j.z, m = ((zed === 'z' ? j.z - P.z : j.x - P.x) * d) - along - SIGNAL.STOP - a.s.len / 2; if (Math.abs(side) > lat + 1 || m < -1.2 || m > 110) continue; if (!best || m < best.m) best = { j, m, ax: zed }; } return best; }
+function rules(dt, a) {
+  const nx = P.x - Math.sin(a.h) * a.s.len / 2, nz = P.z - Math.cos(a.h) * a.s.len / 2, inside = (j, e) => Math.abs(nx - j.x) < j.hw + e && Math.abs(nz - j.z) < j.hz + e;
+  if (DRV.in) { if (!inside(DRV.in, 5)) { if (!DRV.jumped) { DRV.clean++; if (DRV.log) DRV.log.ok++; addCoins(2); toast(DRV.clean > 1 ? `SAFE DRIVING X${DRV.clean}  +2` : 'SAFE DRIVING  +2'); } DRV.in = null; } }
+  else if (a.v > 1) for (const j of TOWN.J) if (j.lit && inside(j, 2.4)) { DRV.in = j; const [s, left] = SIGNAL.state(j, Math.abs(Math.cos(a.h)) > .7 ? 'z' : 'x'), late = SIGNAL.HALF + 1.5 - left; DRV.jumped = s === 'r' && late > .5 ? 1 : 0; // half a second of grace after amber
+      if (DRV.jumped) { const fine = Math.min(10, S.coins); DRV.clean = 0; if (DRV.log) DRV.log.reds++; if (fine) addCoins(-fine); toast(fine ? `RED LIGHT!  FINE ${fine}` : 'RED LIGHT!'); tone(740, .16, 'square', .07); tone(560, .3, 'square', .07, 1, AU.ctx && AU.ctx.currentTime + .18); } break; }
+  // traffic keeps left
+  let wrong = false; if (a.v > 3 && !DRV.in) for (const r of TOWN.all) if (r.main) { const z = r.ax === 'z', off = z ? P.x - r.c : P.z - r.c, t = z ? P.z : P.x, c = z ? Math.cos(a.h) : Math.sin(a.h); if (Math.abs(off) < r.w / 2 && t > r.a && t < r.b && Math.abs(c) > .92) { wrong = off * (z ? -Math.sign(c) : Math.sign(c)) < -.9; break; } }
+  DRV.wrong = wrong ? DRV.wrong + dt : 0; if (DRV.wrong > 2.2 && G.t - DRV.told > 7) { DRV.told = G.t; if (DRV.log) DRV.log.wrong++; toast('KEEP LEFT'); tone(480, .15, 'square', .05); }
+  if ((DRV.dash += dt) > .08) { DRV.dash = 0; const n = ahead(a), box = $('sig'); $('kmh').textContent = Math.round(Math.abs(a.v) * 3.6); $('gear').textContent = a.v < -.1 || DRV.rev ? 'R' : 'D'; box.classList.toggle('off', !n); if (n) { const [s, left] = SIGNAL.state(n.j, n.ax); box.dataset.s = s; $('sigT').textContent = s === 'r' ? 'STOP ' + Math.ceil(left) : s === 'a' ? 'SLOW' : 'GO ' + Math.ceil(left); $('sigM').textContent = Math.max(0, Math.round(n.m)) + ' m'; } }
+}
+function drawWheel() { $('wheelIn').style.transform = `rotate(${DRV.st * 125}deg)`; $('gas').classList.toggle('on', DRV.gas > 0 || !!keys.w || !!keys.ArrowUp); $('brake').classList.toggle('on', DRV.was); }
+// a quiet engine note that follows the speed
+const ENGINE = { o: null, g: null, set(on, v, gas, s) { if (!AU.on) return; const c = AU.ctx; if (!this.o) { if (!on) return; this.o = c.createOscillator(); this.o.type = 'sawtooth'; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; this.g = c.createGain(); this.g.gain.value = 0; this.o.connect(f); f.connect(this.g); this.g.connect(AU.master); this.o.start(); }
+  this.g.gain.setTargetAtTime(on && S.sound && !G.paused ? .035 + (gas || 0) * .035 : 0, c.currentTime, .12); if (on) this.o.frequency.setTargetAtTime((s.big ? 38 : s.ride ? 62 : 50) + (v * 2.6 % 1 * .55 + v) * 70, c.currentTime, .1); } };
+(function pedals() {
+  const w = $('wheel'), ang = e => { const r = w.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); }; let id = null, last = 0;
+  w.addEventListener('pointerdown', e => { id = e.pointerId; last = ang(e); DRV.wheel = DRV.st; DRV.held = true; try { w.setPointerCapture(id); } catch (_) {} });
+  w.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const a = ang(e), d = Math.atan2(Math.sin(a - last), Math.cos(a - last)); last = a; DRV.wheel = clamp(DRV.wheel + d / 1.75, -1, 1); });
+  const up = e => { if (e.pointerId === id) { id = null; DRV.held = false; } }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up); w.addEventListener('lostpointercapture', up);
+  for (const k of ['gas', 'brake']) { const b = $(k), off = () => { DRV[k] = 0; }; b.addEventListener('pointerdown', e => { DRV[k] = 1; try { b.setPointerCapture(e.pointerId); } catch (_) {} }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  addEventListener('blur', () => { DRV.gas = DRV.brake = 0; DRV.held = false; });
+})();
 
 // ---------- main update ----------
 function update(dt) {
@@ -277,9 +321,10 @@ function update(dt) {
     // markers
     for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; const k = a.marker; if (!k.g.visible) continue; k.ring.scale.setScalar(1 + Math.sin(G.t * 3) * .05); k.beam.material.opacity = .13 + Math.sin(G.t * 2) * .03; k.lab.position.y = 4.2 + Math.sin(G.t * 1.5) * .12; }
     let nm = G.act ? null : nearMarker(); const pr = $('prompt');
-    if (G.veh) nm = { id: '__off', name: 'Get off', blurb: matchMedia('(pointer:coarse)').matches ? 'stick up to go, down to brake' : 'W to go, S to brake, A D to steer' }; else if (!nm) { const na = nearAuto(); if (na) nm = { id: '__ride', name: na.s.name, blurb: 'drive it', auto: na }; }
-    if (nm) { pr.classList.remove('hidden'); $('promptT').textContent = nm.name + ' - ' + nm.blurb; G.prompt = nm; } else { pr.classList.add('hidden'); G.prompt = null; }
+    if (G.veh) nm = DRV.enter > 0 || DRV.exit ? null : { id: '__off', name: 'Get off' }; else if (!nm) { const na = nearAuto(); if (na) nm = { id: '__ride', name: na.s.name, blurb: 'drive it', auto: na }; }
+    if (nm) { pr.classList.remove('hidden'); $('promptT').textContent = nm.name + (nm.blurb ? ' - ' + nm.blurb : '');  G.prompt = nm; } else { pr.classList.add('hidden'); G.prompt = null; }
   }
+  if (G.veh) drawWheel(); if (G.paused) ENGINE.set(0);
   CITYLIVE.update(P.x, P.z);
   updateCamera(G.paused ? 0 : dt);
   sun.position.set(P.x - 30, 38, P.z + 26); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
@@ -305,9 +350,9 @@ addEventListener('keyup', e => { const k = e.key; keys[k.length === 1 ? k.toLowe
 const drags = new Map(); // one entry per finger/mouse that is rotating the camera
 function lookStart(e) { drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (_) {} }
 addEventListener('pointerdown', e => {
-  audioInit(); if (e.target.closest('.btn,.card,.sw,#prompt,#minimap')) return; if (G.modalOpen) return;
+  audioInit(); if (e.target.closest('.btn,.card,.sw,#prompt,#minimap,.ctl')) return; if (G.modalOpen) return;
   // left 45% of the screen = move stick (touch only); a second finger anywhere else, or any finger on the right, rotates the camera
-  const left = e.clientX < innerWidth * .45 && e.pointerType === 'touch' && !STICK.active && !(G.act && G.act.lockMove);
+  const left = e.clientX < innerWidth * .45 && e.pointerType === 'touch' && !STICK.active && !G.veh && !(G.act && G.act.lockMove);
   if (left) { STICK.active = true; STICK.id = e.pointerId; STICK.ox = e.clientX; STICK.oy = e.clientY; $('stick').style.cssText = `left:${e.clientX - 55}px;top:${e.clientY - 55}px`; $('stick').classList.remove('hidden'); }
   else { lookStart(e); if (G.act && G.act.input) G.act.input('tap', actAPI); }
 });
@@ -327,7 +372,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !G.
 function qeLoop(dt) { if (keys.q) CAM.yaw += 1.8 * dt; if (keys.e && !G.prompt) CAM.yaw -= 1.8 * dt; }
 $('pause').onclick = () => { if (!G.paused) pauseMenu(); };
 $('actBtn').onclick = () => { if (G.prompt) startActivity(G.prompt.id); };
-function usePrompt() { const p = G.prompt; if (!p) return; if (p.id === '__ride') mount(p.auto); else if (p.id === '__off') dismount(); else startActivity(p.id); }
+function usePrompt() { const p = G.prompt; if (!p) return; if (p.id === '__ride') mount(p.auto); else if (p.id === '__off') { if (Math.abs(G.veh.v) < 1) dismount(); else DRV.exit = true; } else startActivity(p.id); }
 $('prompt').onclick = usePrompt;
 $('jumpBtn').onclick = () => { P.jumpBuf = .15; if (G.act && G.act.input) G.act.input('action', actAPI); };
 

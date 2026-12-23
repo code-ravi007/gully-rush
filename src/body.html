@@ -7,9 +7,15 @@
  <div id="objective" class="hidden"></div>
  <div id="toast"></div>
  <button id="prompt" class="hidden"><span class="key">E</span><span id="promptT"></span></button>
+ <div id="drive" class="hidden">
+  <div id="wheel" class="ctl" aria-label="Steering wheel"><svg id="wheelIn" viewBox="-60 -60 120 120"><circle r="50" fill="none" stroke="#111315" stroke-width="13"/><circle r="50" fill="none" stroke="#33383c" stroke-width="8"/><path d="M-45,-4 Q0,-16 45,-4 L45,7 Q20,8 9,20 L8,46 L-8,46 L-9,20 Q-20,8 -45,7Z" fill="#1c2023" stroke="#0c0d0e" stroke-width="2"/><circle r="12" cy="2" fill="#2b3034"/><path d="M-5,-54 h10 v9 h-10z" fill="#ffb547"/></svg></div>
+  <div id="dash"><div id="sig" class="off"><i class="r"></i><i class="a"></i><i class="g"></i><b id="sigT"></b><small id="sigM"></small></div><div id="speed"><b id="kmh">0</b><small>km/h <span id="gear">D</span></small></div></div>
+  <button id="brake" class="ctl">BRAKE</button><button id="gas" class="ctl">GO</button>
+ </div>
  <button class="btn sq alt" id="jumpBtn" aria-label="Jump">&#8679;</button>
  <div id="stick" class="hidden"><div id="knob"></div></div>
 </div>
+<div id="fade"></div>
 <div id="loading" class="panel"><h1 class="logo">GULLY<span>RUSH</span></h1><p class="tag" id="loadMsg">Loading Delhi...</p></div>
 <div id="modal" class="panel hidden" style="background:rgba(20,10,30,.55)"><div class="card" id="modalCard"></div></div>
 <div id="bigmap" class="hidden"><canvas id="bigC"></canvas><div id="bigTop"><b id="bigTitle"></b><span id="bigInfo"></span></div><div id="bigBtns"><button class="btn sq alt" id="bigX" aria-label="Close map">&#10005;</button><button class="btn sq alt" id="bigIn" aria-label="Zoom in">+</button><button class="btn sq alt" id="bigOut" aria-label="Zoom out">&minus;</button><button class="btn sq alt" id="bigMe" aria-label="Show where I am">&#9678;</button></div></div>
