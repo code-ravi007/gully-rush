@@ -86,3 +86,10 @@ canvas{touch-action:none}
 #meter{position:absolute;left:50%;bottom:calc(19vh + env(safe-area-inset-bottom));width:min(320px,74vw);height:22px;margin-left:calc(min(320px,74vw)/-2);border-radius:11px;border:2px solid #fff;background:linear-gradient(90deg,#c8372d 0 22%,#e6a52e 22% 40%,#2fa35a 40% 60%,#e6a52e 60% 78%,#c8372d 78%);pointer-events:none}
 #meter i{position:absolute;top:-7px;width:6px;height:32px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #1b1b1b}
 #meter span{position:absolute;left:0;right:0;top:30px;text-align:center;font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}
+#vf{position:absolute;inset:22% 16% 14%;pointer-events:none}#vf i{position:absolute;width:34px;height:34px;border:3px solid #fff;filter:drop-shadow(0 1px 2px #0008)}#vf .a{left:0;top:0;border-right:0;border-bottom:0}#vf .b{right:0;top:0;border-left:0;border-bottom:0}#vf .c{left:0;bottom:0;border-right:0;border-top:0}#vf .d{right:0;bottom:0;border-left:0;border-top:0}
+#vf em{position:absolute;left:50%;top:0;bottom:0;margin-left:-1px;border-left:2px dashed #ffffff90}#vf u{position:absolute;left:50%;bottom:12px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #0006}#vf.ok i{border-color:#6dff9b}#vf.ok u{background:#6dff9b}
+#vf span{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}
+.shot{display:block;width:100%;max-height:36vh;object-fit:cover;border-radius:10px;margin:4px 0 10px}.fact{font-size:15px;line-height:1.5;margin:0 0 6px}
+.album{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.album img,.album .none{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:3/2;border-radius:8px;object-fit:cover;background:#ffffff1c;font-size:13px}.album small{display:block;font-size:12px;margin-top:4px}
+@media(max-width:520px){.album{grid-template-columns:repeat(2,1fr)}#vf{inset:20% 7%}}
