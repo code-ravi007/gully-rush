@@ -9,14 +9,14 @@ const SCAN = (() => {
       g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const q = RB.cleanGeo(o.geometry, o.matrixWorld), n = o.name.replace(/_0\d$/, ''); if (LOW) q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 3).fill(1), 3)); geo[n] = q; });
     });
   }
-  // what stands outside one shop. b = { x, z, rot, w, sd, en, shut, free }, u along the shopfront, v out over the pavement
+  // what stands outside one shop. b = { x, z, rot, w, sd, tr, shut, free }, u along the shopfront, v out over the pavement
   function outside(b, out, solid) {
     if (LOW && H(b.sd, 9) < .5) return; // Low: every other shop
     const q = H(b.sd, 1), side = b.sd % 2 ? -1 : 1, e = b.w / 2, c = Math.cos(b.rot), s = Math.sin(b.rot);
     const put = (n, u, v, a, y, k) => out.push([n, b.x + u * c + v * s, .12 + (y || 0), b.z - u * s + v * c, b.rot + (a || 0), k || 1]);
     const block = (u, v, r) => solid && solid(b.x + u * c + v * s, b.z - u * s + v * c, r);
-    if (/CYCLE/.test(b.en)) { for (let i = 0; i < 2; i++) put('old_tyre', side * (e - .5 - i * .25), .5 + i * .12, .3 + i * .2); put('metal_stool', -side * (e - .6), .75, q * 3); return; }
-    if (/TEA|PAN/.test(b.en)) { put('painted_wooden_bench', side * (e - .85), 1.35, Math.PI + (q - .5) * .3); block(side * (e - .85), 1.35, .5); put('wooden_stool', -side * (e - .55), 1.05, q * 6); put('brass_pot', -side * (e - .4), .45, q * 4); return; }
+    if (/CYCLE/.test(b.tr)) { for (let i = 0; i < 2; i++) put('old_tyre', side * (e - .5 - i * .25), .5 + i * .12, .3 + i * .2); put('metal_stool', -side * (e - .6), .75, q * 3); return; }
+    if (/TEA|PAN/.test(b.tr)) { put('painted_wooden_bench', side * (e - .85), 1.35, Math.PI + (q - .5) * .3); block(side * (e - .85), 1.35, .5); put('wooden_stool', -side * (e - .55), 1.05, q * 6); put('brass_pot', -side * (e - .4), .45, q * 4); return; }
     if (b.free) { // empty pavement: a small pile
       if (q < .3) { put('wooden_crate', side * (e - .6), .55, .1); put('wooden_crate', side * (e - .66), .55, -.12, .35); put('cardboard_box', side * (e - 1.25), .55, .4); }
       else if (q < .5) { put('cardboard_box', side * (e - .5), .5, .2); put('cardboard_box', side * (e - .95), .6, 1.4); put('cardboard_box', side * (e - .6), .5, .7, .34); }

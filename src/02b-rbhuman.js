@@ -4,6 +4,7 @@ const RB = {
   ok: false, av: {}, clips: {}, tex: {}, V: { walk: 1.49, jog: 3.07, sprint: 5.86 },
   ids: { gudu: 'Male_Adult_17', bhai: 'Male_Adult_07', santu: 'Male_Adult_08', bholu: 'Male_Adult_05', kaka: 'Male_Adult_14', meena: 'Female_Adult_11', ritu: 'Female_Adult_03' },
 };
+if (!LOW) Object.assign(RB.ids, { mohan: 'Male_Adult_13', vicky: 'Male_Adult_06', arjun: 'Male_Adult_02', neha: 'Female_Adult_05', kavya: 'Female_Adult_09' }); // more faces for the crowd; Low keeps to seven people to save memory
 RB.animals = ['Cow_Brown_01', 'Cow_Black_01', 'Dog_Beagle_01', 'Goat_White_01'];
 RB.cleanGeo = function (geo, mw) { // un-quantize / de-interleave Meshopt attributes, bake the node matrix in, keep only what the world baker can merge
   if (geo.attributes.color_1) geo.setAttribute('color', geo.attributes.color_1);
@@ -51,6 +52,8 @@ RB.loadRick = function () { // only fetched when the real auto-rickshaw model co
       RB.veh[v] = { body: parts.body, glass: parts.glass, bodyMat: mk({ map: ao, vertexColors: true }), glassMat: mk({ color: 0xbcd8e4, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide }) }; }).catch(e => { console.warn('rickshaw load failed', e); delete RB.veh[v]; })); }
   return Promise.all(jobs);
 };
+// the same clothes in a few washes, so two people with one body don't look like twins. The picture is shared
+RB.WASH = [0xffffff, 0xc9d6ee, 0xf0d2bc, 0xc6d6bc, 0xb4b0bc]; RB.dress = function (src, look) { const i = look === undefined ? 0 : look % 5; if (!i) return src.mats.body; const w = src.mats.wash = src.mats.wash || {}; if (!w[i]) { w[i] = src.mats.body.clone(); w[i].color.setHex(RB.WASH[i]); } return w[i]; };
 RB.bound = function (o) { // a roomy sphere round the standing body, so people outside the view are not drawn (the engine's own test ignores the pose)
   o.skeleton.update(); o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; o.frustumCulled = true;
 };
@@ -79,14 +82,14 @@ RB.prepClip = function (clip) { // keep the hip height, drop the forward root mo
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3();
 const _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _ra = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
 class RBHuman {
-  constructor(key) {
+  constructor(key, look) {
     const id = RB.ids[key] || RB.ids.bhai, src = RB.av[id];
     this.key = key; const root = this.root = new THREE.Group(); const model = this.model = SkeletonUtils.clone(src.scene); root.add(model);
     model.rotation.y = Math.PI; // Rocketbox faces +Z; the game faces -Z
     const cards = []; model.traverse(o => { if (o.isSkinnedMesh && /opacity/i.test(o.material.name)) cards.push(o); }); cards.forEach(o => o.removeFromParent());   // loose hair strands need a see-through picture we don't load
     this.bone = {}; model.traverse(o => {
       if (o.isBone) this.bone[o.name] = o;
-      if (o.isSkinnedMesh) { RB.bound(o); o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : src.mats.body; }
+      if (o.isSkinnedMesh) { RB.bound(o); o.castShadow = !LOW; o.receiveShadow = !LOW; const nm = (o.material.name || '').toLowerCase(); o.material = nm.includes('head') ? src.mats.head : RB.dress(src, look); }
     });
     const b = n => this.bone[THREE.PropertyBinding.sanitizeNodeName('Bip01 ' + n)];
     this.B = { pelvis: b('Pelvis'), spine: b('Spine'), spine1: b('Spine1'), spine2: b('Spine2'), neck: b('Neck'), head: b('Head'), uaL: b('L UpperArm'), uaR: b('R UpperArm'), faL: b('L Forearm'), faR: b('R Forearm'), haL: b('L Hand'), haR: b('R Hand'), thL: b('L Thigh'), thR: b('R Thigh'), caL: b('L Calf'), caR: b('R Calf') };

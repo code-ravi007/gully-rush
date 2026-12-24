@@ -12,9 +12,10 @@ function drawMinimap() {
   mx.translate(MM / 2, MM / 2); mx.rotate(CAM.yaw); mx.save(); mx.scale(SC / MB, SC / MB); mx.drawImage(mmBase, -(P.x + MW) * MB, -(P.z + MW) * MB); mx.restore();
   if (NAV.route) { mx.strokeStyle = '#1e6fe0'; mx.lineWidth = 3.4; mx.lineJoin = mx.lineCap = 'round'; mx.beginPath(); NAV.route.pts.forEach(([x, z], i) => mx[i ? 'lineTo' : 'moveTo']((x - P.x) * SC, (z - P.z) * SC)); mx.stroke(); }
   const dots = []; for (const id in ACTIVITIES) { const a = ACTIVITIES[id]; if (a.site && !a.disabled && a.marker.g.visible) dots.push([a.site.x, a.site.z, a.color]); }
+  for (const k of KITES.near()) dots.push([k.x, k.z, '#c64bff', 1]);
   const t = navTarget(); if (t) dots.push([t.x, t.z, '#ff3b6b']); const rim = MM / 2 - 7;
-  for (const [x, z, col] of dots) { let rx = (x - P.x) * SC, rz = (z - P.z) * SC; const d = Math.hypot(rx, rz), far = d > rim; if (far) { rx *= rim / d; rz *= rim / d; }   // far targets stick to the rim so there is always a direction
-    mx.fillStyle = col; mx.beginPath(); mx.arc(rx, rz, far ? 3.4 : 4, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 1.5; mx.stroke(); }
+  for (const [x, z, col, kite] of dots) { let rx = (x - P.x) * SC, rz = (z - P.z) * SC; const d = Math.hypot(rx, rz), far = d > rim; if (far) { rx *= rim / d; rz *= rim / d; }   // far targets stick to the rim so there is always a direction
+    if (kite && far) continue; mx.fillStyle = col; mx.beginPath(); if (kite) { mx.moveTo(rx, rz - 5); mx.lineTo(rx + 4, rz); mx.lineTo(rx, rz + 5); mx.lineTo(rx - 4, rz); mx.closePath(); } else mx.arc(rx, rz, far ? 3.4 : 4, 0, 7); mx.fill(); mx.strokeStyle = '#fff'; mx.lineWidth = 1.5; mx.stroke(); }
   mx.rotate(-P.heading); mx.fillStyle = '#d3202f'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.6; mx.beginPath(); mx.moveTo(0, -7); mx.lineTo(5, 5.5); mx.lineTo(0, 2.8); mx.lineTo(-5, 5.5); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
   { const a = CAM.yaw - Math.PI / 2, r = MM / 2 - 9; mx.fillStyle = '#7a2a18'; mx.font = 'bold 11px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText('N', MM / 2 + Math.cos(a) * r, MM / 2 + Math.sin(a) * r); }
   mx.strokeStyle = 'rgba(255,255,255,.85)'; mx.lineWidth = 2; mx.beginPath(); mx.arc(MM / 2, MM / 2, MM / 2 - 1, 0, 7); mx.stroke();

@@ -14,7 +14,9 @@ const TOWN = (() => {
   // ---- ground: split every surface at chunk borders ----
   const lawn = photoMat('lawn', 2.6), grass = lawn; const soil = photoMat('dirt', 6, { tint: 0xb89a7b }), water = new (LOW ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)(LOW ? { color: 0x5f8f96 } : { color: 0x3f6a6c, roughness: .12, metalness: .25 });
   soil.color.setRGB(1.9, 1.85, 1.9);
-  const GM = { road: [asphalt, 5], pave: [paving, 3], dirt: [dirtM, 4], soil: [soil, 6], grass: [grass, 4], water: [water, 8] };
+  // the small lanes are paved with bricks, not tarmac. Low shares the picture of the pavement, in a darker tone
+  const laneM = LOW ? Object.assign(paving.clone(), { color: new THREE.Color(0xd8c4a8) }) : photoMat('lane', 2.3, { tint: 0xf4ece2 });
+  const GM = { road: [asphalt, 5], lane: [laneM, LOW ? 2 : 2.3], pave: [paving, 3], dirt: [dirtM, 4], soil: [soil, 6], grass: [grass, 4], water: [water, 8] };
   function rect(k, x0, z0, x1, z1, y) { if (x1 - x0 < .01 || z1 - z0 < .01) return; for (let i = Math.floor(x0 / CS); i * CS < x1; i++) for (let j = Math.floor(z0 / CS); j * CS < z1; j++) { const a = Math.max(x0, i * CS), b = Math.min(x1, (i + 1) * CS), c = Math.max(z0, j * CS), d = Math.min(z1, (j + 1) * CS); if (b > a && d > c) chunkAt((i + .5) * CS, (j + .5) * CS).ground.push([k, a, c, b, d, y]); } }
   const all = CITY.roads.map(r => Object.assign({}, r)); for (const r of all) if (r.main) { if (r.ax === 'z') { if (r.a === -600) r.a = -605.5; if (r.b === 590) r.b = 595; } else { if (r.a === -620) r.a = -631; if (r.b === 610) r.b = 615; } }
   const core = [{ ax: 'z', c: 0, a: -118, b: 118, w: RW, sw: SW, main: 1 }, { ax: 'x', c: 0, a: -118, b: 118, w: CROSS, sw: SW, main: 1 }], every = all.concat(core);
@@ -23,11 +25,11 @@ const TOWN = (() => {
   function pieces(a, b, cuts) { cuts.sort((p, q) => p[0] - q[0]); const out = []; let t = a; for (const [c, d] of cuts) { if (c > t) out.push([t, Math.min(c, b)]); t = Math.max(t, d); if (t >= b) break; } if (t < b) out.push([t, b]); return out.filter(p => p[1] - p[0] > .05); }
   for (const r of all) {
     const cr = every.filter(q => q.ax !== r.ax && q.c > r.a - 15 && q.c < r.b + 15 && touch(q, r));
-    for (const [a, b] of pieces(r.a, r.b, cr.filter(q => wins(q, r)).map(q => [q.c - q.w / 2, q.c + q.w / 2]))) { r.ax === 'z' ? rect('road', r.c - r.w / 2, a, r.c + r.w / 2, b, 0) : rect('road', a, r.c - r.w / 2, b, r.c + r.w / 2, 0);
+    for (const [a, b] of pieces(r.a, r.b, cr.filter(q => wins(q, r)).map(q => [q.c - q.w / 2, q.c + q.w / 2]))) { const gk = r.main ? 'road' : 'lane'; r.ax === 'z' ? rect(gk, r.c - r.w / 2, a, r.c + r.w / 2, b, 0) : rect(gk, a, r.c - r.w / 2, b, r.c + r.w / 2, 0);
       if (r.w >= 10) for (let t = Math.ceil(a / 6) * 6; t < b - 3; t += 6) { if (r.main && cr.some(q => q.main && Math.abs(t + 1.3 - q.c) < q.w / 2 + 5.4)) continue; /* leave room for the crossing and the stop line */ const c = r.ax === 'z' ? chunkAt(r.c, t + 1.5) : chunkAt(t + 1.5, r.c); c.kerbs.push(['m', r.ax, r.c, t]); } }
     for (const s of [-1, 1]) { const e = r.c + s * r.w / 2, m = r.c + s * (r.w / 2 + .5), cut = cr.filter(q => crosses(q, m)).map(q => { const h = q.w / 2 + (r.ax === 'z' ? 0 : q.sw); return [q.c - h, q.c + h]; }), kc = cr.filter(q => crosses(q, m)).map(q => [q.c - q.w / 2, q.c + q.w / 2]);
       for (const [a, b] of pieces(r.a, r.b, cut)) r.ax === 'z' ? rect('pave', Math.min(e, e + s * r.sw), a, Math.max(e, e + s * r.sw), b, .12) : rect('pave', a, Math.min(e, e + s * r.sw), b, Math.max(e, e + s * r.sw), .12);
-      for (const [a0, b0] of pieces(r.a, r.b, kc)) for (let t = a0; t < b0 - .01;) { const u = Math.min(b0, (Math.floor(t / CS + 1e-6) + 1) * CS), c = r.ax === 'z' ? chunkAt(e, (t + u) / 2) : chunkAt((t + u) / 2, e); c.kerbs.push(['k', r.ax, e, t, u, -s]); t = u; } }
+      for (const [a0, b0] of pieces(r.a, r.b, kc)) for (let t = a0; t < b0 - .01;) { const u = Math.min(b0, (Math.floor(t / CS + 1e-6) + 1) * CS), c = r.ax === 'z' ? chunkAt(e, (t + u) / 2) : chunkAt((t + u) / 2, e); c.kerbs.push([r.main ? 'k' : 'd', r.ax, e, t, u, -s]); t = u; } }
   }
   // ---- plots ----
   let sd = 77; const R = () => (sd = sd * 48271 % 2147483647) / 2147483647, pick = a => a[Math.floor(R() * a.length)], lots = [];
@@ -123,7 +125,7 @@ const TOWN = (() => {
     A.forEach(([a, h, bg, fg], i) => { const x = i % 2 * 512, y = Math.floor(i / 2) * 256; g.save(); g.beginPath(); g.rect(x, y, 512, 256); g.clip(); g.translate(x, y); if (bg) { g.fillStyle = bg; g.globalAlpha = .9; g.fillRect(8, 8, 496, 240); g.globalAlpha = 1; } g.fillStyle = fg; g.strokeStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 74px Georgia, serif'; g.fillText(a, 256, 98, 460); g.font = 'bold 38px "Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif'; g.fillText(h, 256, 176, 450); if (bg) { g.lineWidth = 6; g.strokeRect(22, 22, 468, 212); }
       g.restore(); });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; MATS.ad = wear(stdMat({ map: t, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false, opacity: .9 }), 'paint'); GM.ad = [MATS.ad, 1]; }
-  function lotProxy(l) { if (l.style === 'shop') bays(l.b, l.face, 4, (bw, x, z, rot, k) => { KIT.frame(x, z, rot); KIT.shopFlat(bw, l.seed + k * 5); }); }
+  function lotProxy(l) { if (l.style === 'shop') bays(l.b, l.face, 4, (bw, x, z, rot, k) => { KIT.frame(x, z, rot); KIT.shopFlat(bw, l.seed + k * 5, l.seed * 3 + k); }); }
   function lotNear(l) { sides(l, true); const b = l.b, f = l.face, q = l.seed, K = KIT.U; const [nx, nz] = FR[f];
     if (l.style === 'shop') { bays(b, f, 4, (bw, x, z, rot, k) => { KIT.frame(x, z, rot); KIT.shop(bw, q + k * 5, q * 3 + k, {}); if (l.fl > 1) KIT.facade(bw, l.fl - 1, q + k * 5, (q + k * 3) % 8); }); if (q % 3) tank(b, l.fl * 3.3 + .7, q); }
     else if (l.style === 'house' || l.style === 'tower') { const B2 = { x0: b.x0 + .4, x1: b.x1 - .4, z0: b.z0 + (nz ? 0 : .4), z1: b.z1 - (nz ? 0 : .4) }; const n = Math.max(1, Math.round((nx ? B2.z1 - B2.z0 : B2.x1 - B2.x0) / 4.2)), door = Math.floor(n / 2);

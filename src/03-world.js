@@ -156,7 +156,7 @@ function building(x0, z0, w, d, floors, face, opt) {
     }
     // ground floor shop + balconies, sunshades, pipes (written into the merged kit buffers)
     const tx = face === '+x' || face === '-x' ? 0 : along, tz = face === '+x' || face === '-x' ? along : 0;
-    KIT.frame(cx + nx * off + tx, cz + nz * off + tz, rot); KIT.shop(bw, SHOP_N++ * 5, i * 7 + b * 3, { zip: opt.zip && b === 0 }); if (fl > 0) KIT.facade(bw, fl, i + b * 5, (i + b * 3) % 8);
+    KIT.frame(cx + nx * off + tx, cz + nz * off + tz, rot); KIT.shop(bw, SHOP_N++ * 5, i * 7 + b * 3, { zip: opt.zip && b === 0, core: 1 }); if (fl > 0) KIT.facade(bw, fl, i + b * 5, (i + b * 3) % 8);
     // awning (cloth) on some shops
     if (hash(i + b * 2.2) > .68) {
       const aw = new THREE.Mesh(new THREE.BoxGeometry(bw * .92, .06, 1.3), T([0xc9372c, 0x2f6fb0, 0xe0a82a, 0x2e8a5a][(i + b) % 4], { r: .95 }));

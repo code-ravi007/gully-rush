@@ -72,7 +72,7 @@ function addProp(kind, x, z, opt) {
   b.position.set(x, groundY(x, z) + y, z); b.quaternion.setFromEuler(0, Math.random() * 6, 0); PHYS.w.addBody(b); const p = { kind, mesh, body: b }; PHYS.props.push(p); return p;
 }
 (function spawnProps() {
-  const spots = [[-4.2, 9, 'crate'], [-4.2, 9.6, 'crate'], [-4.5, 10.3, 'crate'], [3.6, 14, 'drum'], [5.9, -20, 'drum'], [-6.1, -26, 'crate'], [0.5, 26, 'ball'], [4, -6, 'ball'], [-3, 40, 'crate'], [-3, 40.6, 'crate'], [-3.1, 40.3, 'crate'], [3.2, 58, 'drum'], [-5.8, 66, 'crate'], [5.6, 30, 'crate'], [40, -18, 'ball'], [36, -22, 'crate'], [48, -24, 'drum']];
+  const spots = [[-5.6, 9, 'crate'], [-5.6, 9.6, 'crate'], [-5.8, 10.3, 'crate'], [5.6, 14, 'drum'], [5.9, -20, 'drum'], [-6.1, -26, 'crate'], [0.5, 26, 'ball'], [4, -6, 'ball'], [-5.6, 40, 'crate'], [-5.6, 40.6, 'crate'], [-5.7, 40.3, 'crate'], [5.6, 58, 'drum'], [-5.8, 66, 'crate'], [5.6, 30, 'crate'], [40, -18, 'ball'], [36, -22, 'crate'], [48, -24, 'drum']];
   for (const [x, z, k] of spots.slice(0, LOW ? 9 : spots.length)) addProp(k, x, z, k === 'drum' ? { col: [0x2f6fb0, 0xc9372c, 0x2e8a5a][(x | 0) % 3] } : null);
 })();
 // advance physics: sync player body, step, copy transforms

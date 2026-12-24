@@ -12,7 +12,7 @@
     enter(api) {
       auto = AUTOS.find(a => a.slot && a.kind === 'tuk' && LIFE.inCP(a.meshes[0].position.x, a.meshes[0].position.z)) || AUTOS.find(a => a.meshes && a.body); VEH.dress(auto, 'tuk', 0);
       const a = Math.atan2(P.z - LIFE.cp.cz, P.x - LIFE.cp.cx), o = LIFE.onRing(a, 52.6), m = auto.meshes[0]; m.position.set(o.x, groundY(o.x, o.z), o.z); m.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)); auto.moved = 1; auto.slot = null;
-      const far = PLACES.map(n => { const p = CITY.SITES.find(s => s.name === n), to = p && stop(p); return to && { name: n, to, len: LIFE.route(o.x, o.z, to.x, to.z).len }; }).filter(q => q && q.name !== last && q.len > 260 && q.len < 900), g = far[Math.floor(Math.random() * far.length)]; last = g.name;
+      const far = PLACES.map(n => { const p = CITY.SITES.find(s => s.name === n), to = p && stop(p); return to && { name: n, to, len: LIFE.route(o.x, o.z, to.x, to.z, true).len }; }).filter(q => q && q.name !== last && q.len > 260 && q.len < 900), g = far[Math.floor(Math.random() * far.length)]; last = g.name;
       st = { ...g, time: Math.round(35 + g.len / 5.2), t: 0, wait: 0 }; DRV.log = { reds: 0, hits: 0, wrong: 0, ok: 0 };
       mount(auto); DRV.enter = .01; CAM.yaw = auto.h; if (!fare) { fare = LIFE.sitter(1, 'tuk'); fare.position.z += .62; fare.position.y += .04; fare.updateMatrix(); } m.add(fare); fare.visible = true; toast('TO ' + g.name.toUpperCase()); hud(api);
     },

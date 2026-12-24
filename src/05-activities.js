@@ -216,7 +216,7 @@ function swapPeople() {
   try { swapChai(); } catch (e) { console.warn('swapChai', e); } // replace the procedural placeholders with the Rocketbox people once they are loaded
   if (!RB.ok) { COWS.forEach(q => cow(q[0], q[1], q[2])); return; }
   const was = hero.root; scene.remove(was); hero = new RBHuman('gudu'); scene.add(hero.root); hero.root.visible = was.visible;
-  for (const n of NPCS) { const key = n.key; scene.remove(n.h.root); n.h = new RBHuman(key); scene.add(n.h.root); }
+  for (const n of NPCS) { const key = n.key; scene.remove(n.h.root); n.h = new RBHuman(key, n.i); n.h.root.scale.setScalar(.94 + hash(n.i * 5.7) * .1); scene.add(n.h.root); }
   const cows = []; COWS.forEach((q, i) => { const a = makeAnimal(i ? 'Cow_Black_01' : 'Cow_Brown_01', q[0], q[1], q[2]); if (a) { cows.push(a); addColl(q[0] - .55, q[0] + .55, q[1] - .55, q[1] + .55); } });
   makeAnimal('Dog_Beagle_01', 7.5, 18, 2.2); makeAnimal('Goat_White_01', -7.5, -33, -.6, 1); makeAnimal('Goat_White_01', -6.6, -32, 1.1, .85);
   if (window.__g) window.__g.hero = hero;
